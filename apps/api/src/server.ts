@@ -2,10 +2,15 @@ import http from "http";
 import { createApp } from "./app";
 import { env } from "./config/env";
 import { prisma } from "./lib/prisma";
+import { closeRedis, getRedis } from "./lib/redis";
 import { wsHub } from "./ws/hub";
 import { startSimulator, stopSimulator } from "./services/simulator";
+import { registerPredictionScoringHook } from "./services/predictions";
 
 async function main() {
+  getRedis();
+  registerPredictionScoringHook();
+
   const app = createApp();
   const server = http.createServer(app);
 
@@ -22,6 +27,7 @@ async function main() {
     stopSimulator();
     wsHub.close();
     server.close(async () => {
+      await closeRedis();
       await prisma.$disconnect();
       process.exit(0);
     });
@@ -35,6 +41,7 @@ main().catch(async (err) => {
   console.error("Failed to start server:", err);
   stopSimulator();
   wsHub.close();
+  await closeRedis();
   await prisma.$disconnect();
   process.exit(1);
 });

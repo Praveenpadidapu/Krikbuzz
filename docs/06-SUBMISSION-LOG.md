@@ -30,8 +30,8 @@
 | M1 | Auth & roles (`fan` / `admin`) | Complete (local) | Login/signup + `/simulate` RBAC (`401`/`403`) verified | `signup` forces `fan` |
 | M2 | Sequenced live feed & exact scoreboard | Complete (local) | 5/5 Vitest unit tests + live wide/wicket/overs verified | `demo` simulator runs ≤ 3s, loops forever |
 | M3 | WS fan-out (<1s, 50 clients) & replay | Complete (local, 50-client test on Day 5) | Replay `[5, 6]` + live ball `7` in **10ms** verified | Buffer → DB replay → deduplicated flush → live |
-| M4 | Predictions (lock, unique, 10/3/0) & leaderboard | Planned | — | — |
-| M5 | Fan chat, rate limit (5/10s), AI moderation (`422`) | Planned | — | — |
+| M4 | Predictions (lock, unique, 10/3/0) & leaderboard | Complete (local) | 2/2 Vitest + live lock/dup/scoring (10 & 3 pts) verified | DB unique constraint + `onOverCompleted` hook |
+| M5 | Fan chat, rate limit (5/10s), AI moderation (`422`) | Complete (local) | 3/3 Vitest + live Redis `[5x201, 429]` & `422` verified | Rate limit runs before LLM to prevent quota spam |
 | M6a | Non-blocking AI commentary per ball | Planned | — | — |
 | M6b | Grounded "Ask the match" with guardrails | Planned | — | — |
 | M7 | Mobile-first UI, states, keyboard & ARIA | Planned | — | — |
@@ -53,9 +53,9 @@
 | `/api/matches` | `GET` | [x] | Includes `demo` |
 | `/api/matches/:id/balls?since=<seq>` | `GET` | [x] | `{ "balls": [...] }` ascending |
 | `/ws?matchId=<id>&since=<seq>` | `WS` | [x] | `"type": "ball"`, increasing int `"seq"`; replay verified |
-| `/api/matches/:id/predictions` | `POST` | [ ] | `{innings, over, bucket}` |
-| `/api/matches/:id/leaderboard` | `GET` | [ ] | Ranked fan scores |
-| `/api/matches/:id/chat` | `POST` | [ ] | `{text}` — `429` rate limit, `422` moderation |
+| `/api/matches/:id/predictions` | `POST` | [x] | `{innings, over, bucket}` — lock & duplicate `409` verified |
+| `/api/matches/:id/leaderboard` | `GET` | [x] | Ranked fan scores (`10`/`3`/`0` verified) |
+| `/api/matches/:id/chat` | `POST` | [x] | `{text}` — Redis `429` rate limit & `422` moderation verified |
 | `/api/matches/:id/ask` | `POST` | [ ] | `{question}` → `{ "answer": "..." }` |
 | `/api/matches/:id/simulate` | `POST` | [x] | Admin only (`401` unauth, `403` fan, `201` admin verified) |
 
@@ -106,11 +106,16 @@ Record every time an AI coding assistant or LLM API is used during development:
 - **Issues / Decisions:** Excluded `src/**/__tests__/**` from `tsconfig.json` build and added `vitest.config.ts` so compiled JS tests aren't executed by Vitest.
 
 ### Day 3 — Predictions, Leaderboard & Moderated Chat
-- **Date:** `_TBD_`
+- **Date:** `2026-12-21`
 - **Completed:**
-  - _Record completed items_
-- **Commits:** `_short-hash — message_`
-- **Issues / Decisions:** `_none_`
+  - Installed `ioredis` and added lazy Redis client with in-memory fallback (`src/lib/redis.ts`)
+  - Built predictions engine (`runsToBucket`, `scorePrediction` 10/3/0, `getLeaderboard`, `scoreOverPredictions`) + `onOverCompleted` hook
+  - Built `POST /api/matches/:id/predictions` (locking + `P2002` duplicate protection `409`), `GET /predictions/me`, and `GET /leaderboard`
+  - Built Redis sliding-window rate limiter (`5 msgs / 10 s` → `429`) with in-memory fallback
+  - Built layered moderation (`local_rule` + Gemini Flash classifier → `422`) that never stores/broadcasts blocked messages
+  - Built `GET` & `POST /api/matches/:id/chat` with live WS `"type": "chat"` broadcast
+  - Verified: 10/10 Vitest unit tests + live lock, duplicate, 10/3 scoring, `422` moderation, and `[201x5, 429]` rate limit
+- **Issues / Decisions:** Rate limiting intentionally runs before AI moderation so abusive spam cannot exhaust Gemini API quota.
 
 ### Day 4 — AI Features, Mobile UI & G1/G2
 - **Date:** `_TBD_`

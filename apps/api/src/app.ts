@@ -5,6 +5,8 @@ import { healthRouter } from "./routes/health";
 import { authRouter } from "./routes/auth";
 import { matchesRouter } from "./routes/matches";
 import { simulateRouter } from "./routes/simulate";
+import { predictionsRouter } from "./routes/predictions";
+import { chatRouter } from "./routes/chat";
 import { errorHandler } from "./middleware/errorHandler";
 
 export function createApp() {
@@ -22,6 +24,8 @@ export function createApp() {
   app.use("/api", authRouter);
   app.use("/api", matchesRouter);
   app.use("/api", simulateRouter);
+  app.use("/api", predictionsRouter);
+  app.use("/api", chatRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
