@@ -2,17 +2,25 @@ import http from "http";
 import { createApp } from "./app";
 import { env } from "./config/env";
 import { prisma } from "./lib/prisma";
+import { wsHub } from "./ws/hub";
+import { startSimulator, stopSimulator } from "./services/simulator";
 
 async function main() {
   const app = createApp();
   const server = http.createServer(app);
 
+  wsHub.attach(server);
+
   server.listen(env.PORT, () => {
     console.log(`Krikbuzz API listening on http://localhost:${env.PORT}`);
+    console.log(`WebSocket hub ready on ws://localhost:${env.PORT}/ws`);
+    startSimulator("demo");
   });
 
   const shutdown = async (signal: string) => {
     console.log(`Received ${signal}, shutting down gracefully...`);
+    stopSimulator();
+    wsHub.close();
     server.close(async () => {
       await prisma.$disconnect();
       process.exit(0);
@@ -25,6 +33,8 @@ async function main() {
 
 main().catch(async (err) => {
   console.error("Failed to start server:", err);
+  stopSimulator();
+  wsHub.close();
   await prisma.$disconnect();
   process.exit(1);
 });

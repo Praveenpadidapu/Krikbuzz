@@ -27,9 +27,9 @@
 
 | ID | Feature | Status | Verification Evidence | Notes |
 |---|---|---|---|---|
-| M1 | Auth & roles (`fan` / `admin`) | Complete (local) | Login/signup smoke-tested; `signup` ignores client `role` | `POST /simulate` RBAC check added in Phase 2 |
-| M2 | Sequenced live feed & exact scoreboard | Planned | — | — |
-| M3 | WS fan-out (<1s, 50 clients) & replay | Planned | — | — |
+| M1 | Auth & roles (`fan` / `admin`) | Complete (local) | Login/signup + `/simulate` RBAC (`401`/`403`) verified | `signup` forces `fan` |
+| M2 | Sequenced live feed & exact scoreboard | Complete (local) | 5/5 Vitest unit tests + live wide/wicket/overs verified | `demo` simulator runs ≤ 3s, loops forever |
+| M3 | WS fan-out (<1s, 50 clients) & replay | Complete (local, 50-client test on Day 5) | Replay `[5, 6]` + live ball `7` in **10ms** verified | Buffer → DB replay → deduplicated flush → live |
 | M4 | Predictions (lock, unique, 10/3/0) & leaderboard | Planned | — | — |
 | M5 | Fan chat, rate limit (5/10s), AI moderation (`422`) | Planned | — | — |
 | M6a | Non-blocking AI commentary per ball | Planned | — | — |
@@ -52,12 +52,12 @@
 | `/api/auth/login` | `POST` | [x] | `{email, password}` → `{token, user}` |
 | `/api/matches` | `GET` | [x] | Includes `demo` |
 | `/api/matches/:id/balls?since=<seq>` | `GET` | [x] | `{ "balls": [...] }` ascending |
-| `/ws?matchId=<id>&since=<seq>` | `WS` | [ ] | `"type": "ball"`, increasing int `"seq"` |
+| `/ws?matchId=<id>&since=<seq>` | `WS` | [x] | `"type": "ball"`, increasing int `"seq"`; replay verified |
 | `/api/matches/:id/predictions` | `POST` | [ ] | `{innings, over, bucket}` |
 | `/api/matches/:id/leaderboard` | `GET` | [ ] | Ranked fan scores |
 | `/api/matches/:id/chat` | `POST` | [ ] | `{text}` — `429` rate limit, `422` moderation |
 | `/api/matches/:id/ask` | `POST` | [ ] | `{question}` → `{ "answer": "..." }` |
-| `/api/matches/:id/simulate` | `POST` | [ ] | Admin only (`401`/`403` enforced) |
+| `/api/matches/:id/simulate` | `POST` | [x] | Admin only (`401` unauth, `403` fan, `201` admin verified) |
 
 ---
 
@@ -94,11 +94,16 @@ Record every time an AI coding assistant or LLM API is used during development:
 - **Issues / Decisions:** Remapped Docker Postgres host port to `5439` because `5432` and `5433` were already bound locally.
 
 ### Day 2 — Ball Simulator, Scoreboard & WS Hub
-- **Date:** `_TBD_`
+- **Date:** `2026-12-21` *(scheduled to push to GitHub after 4 hours)*
 - **Completed:**
-  - _Record completed items_
-- **Commits:** `_short-hash — message_`
-- **Issues / Decisions:** `_none_`
+  - Installed `ws`, `@types/ws`, and `vitest` in `apps/api`
+  - Built pure scoreboard engine (`isLegalDelivery`, `formatOvers`, `calculateRunRate`, `getNextBallPosition`, `buildScoreboardSummary`) with 5/5 passing unit tests
+  - Built transactional `ballWriter.ts` with atomic `seq` increment, innings/cycle rollover, and `onOverCompleted` hook
+  - Built realistic always-live `demo` ball simulator (`RUN_SIMULATOR=true`, `SIMULATOR_INTERVAL_MS=2500`)
+  - Built admin-only `POST /api/matches/:id/simulate` (`401`/`403`/`201` verified)
+  - Built native `/ws?matchId=<id>&since=<seq>` hub with buffering → DB replay → deduplicated flush → live handoff (pre-serialized JSON once per broadcast)
+  - Verified live end-to-end: `11/1 in 0.3` (wide + wicket math), replay `[5, 6]`, live ball `7` in `10ms`
+- **Issues / Decisions:** Excluded `src/**/__tests__/**` from `tsconfig.json` build and added `vitest.config.ts` so compiled JS tests aren't executed by Vitest.
 
 ### Day 3 — Predictions, Leaderboard & Moderated Chat
 - **Date:** `_TBD_`
