@@ -7,7 +7,6 @@ import { AuthUser, ChatMessageItem } from "@/lib/types";
 interface ChatPanelProps {
   matchId: string;
   liveMessages: ChatMessageItem[];
-  token: string | null;
   user: AuthUser | null;
   onRequireAuth: () => void;
 }
@@ -15,20 +14,43 @@ interface ChatPanelProps {
 export function ChatPanel({
   matchId,
   liveMessages,
-  token,
   user,
   onRequireAuth,
 }: ChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    setLoadingHistory(true);
+    setError(null);
     api
       .getChatHistory(matchId)
-      .then((res) => setMessages(res.messages))
-      .catch(() => {});
+      .then((res) => {
+        if (!active) return;
+        setMessages((prev) => {
+          const merged = new Map(res.messages.map((message) => [message.id, message]));
+          for (const message of prev) merged.set(message.id, message);
+          return [...merged.values()].slice(-100);
+        });
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(
+          err instanceof ApiError
+            ? `Could not load chat history: ${err.message}`
+            : "Could not load chat history.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingHistory(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [matchId]);
 
   useEffect(() => {
@@ -43,7 +65,7 @@ export function ChatPanel({
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !user) {
+    if (!user) {
       onRequireAuth();
       return;
     }
@@ -53,7 +75,7 @@ export function ChatPanel({
     setSending(true);
     setError(null);
     try {
-      const res = await api.sendChat(matchId, trimmed, token);
+      const res = await api.sendChat(matchId, trimmed);
       setMessages((prev) =>
         prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message],
       );
@@ -61,11 +83,13 @@ export function ChatPanel({
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
-          setError("Slow down — max 5 messages every 10 seconds.");
+          setError("Please wait two seconds before sending another message.");
         } else if (err.status === 422) {
-          setError(`Blocked by moderation: ${err.message}`);
+          setError(`Please revise your message: ${err.message}`);
+        } else if (err.status === 401) {
+          setError("Your session expired. Log in again to chat.");
         } else {
-          setError(err.message);
+          setError("Could not send your message. Please try again.");
         }
       } else {
         setError("Could not send message.");
@@ -78,17 +102,21 @@ export function ChatPanel({
   return (
     <section
       aria-label="Live fan chat"
-      className="flex h-[440px] flex-col rounded-2xl border border-pitch-800 bg-pitch-900"
+      className="flex h-[min(60dvh,520px)] min-h-[320px] flex-col rounded-2xl border border-pitch-800 bg-pitch-900 sm:h-[440px]"
     >
       <div className="border-b border-pitch-800 px-4 py-3">
         <h2 className="text-sm font-semibold text-white">Fan Chat</h2>
         <p className="text-[11px] text-slate-400">
-          AI-moderated · Rate limit: 5 messages / 10s
+          AI-assisted moderation · 1 message every 2 seconds · 300 characters max
         </p>
       </div>
 
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
-        {messages.length === 0 ? (
+      <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
+        {loadingHistory && messages.length === 0 ? (
+          <p role="status" className="py-10 text-center text-xs text-slate-400">
+            Loading chat…
+          </p>
+        ) : messages.length === 0 ? (
           <p className="py-10 text-center text-xs text-slate-400">
             No messages yet. Start the banter!
           </p>
@@ -99,7 +127,7 @@ export function ChatPanel({
               className="rounded-xl bg-pitch-950 px-3 py-2 text-xs"
             >
               <p className="font-semibold text-turf-400">{msg.userName}</p>
-              <p className="mt-0.5 text-slate-200">{msg.text}</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-slate-200">{msg.text}</p>
             </div>
           ))
         )}
@@ -109,7 +137,7 @@ export function ChatPanel({
         {error && (
           <p
             role="alert"
-            className="rounded-xl border border-rose-500/40 bg-rose-950/60 px-3 py-1.5 text-[11px] text-rose-200"
+            className="rounded-xl border border-pitch-700 bg-pitch-800 px-3 py-1.5 text-[11px] text-slate-200"
           >
             {error}
           </p>
@@ -121,13 +149,13 @@ export function ChatPanel({
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={user ? "Say something…" : "Log in to chat…"}
-            maxLength={500}
-            className="flex-1 rounded-xl border border-pitch-700 bg-pitch-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-turf-400 focus:outline-none"
+            maxLength={300}
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-pitch-700 bg-pitch-950 px-3 text-sm text-white placeholder-slate-500 focus:border-turf-400 focus:outline-none"
           />
           <button
             type="submit"
             disabled={sending}
-            className="rounded-xl bg-turf-500 px-3.5 py-2 text-xs font-semibold text-pitch-950 hover:bg-turf-400 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-turf-400"
+            className="rounded-xl bg-turf-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-turf-600 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-turf-400"
           >
             {user ? (sending ? "…" : "Send") : "Log in"}
           </button>

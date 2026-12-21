@@ -3,6 +3,7 @@ import { env } from "../config/env";
 import { prisma } from "../lib/prisma";
 import { formatOvers } from "./scoreboard";
 import { wsHub } from "../ws/hub";
+import { getAppSettings } from "./appSettings";
 
 function hasRealGeminiKey(): boolean {
   const key = env.GEMINI_API_KEY?.trim();
@@ -113,6 +114,8 @@ export async function generateCommentaryText(ball: Ball): Promise<string> {
  */
 export async function generateAndBroadcastCommentary(ball: Ball): Promise<void> {
   try {
+    const settings = await getAppSettings();
+    if (!settings.aiCommentaryEnabled) return;
     const commentary = await generateCommentaryText(ball);
     await prisma.ball.update({
       where: { id: ball.id },

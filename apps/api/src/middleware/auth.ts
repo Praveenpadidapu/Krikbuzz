@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { UserRole } from "@prisma/client";
+import { prisma } from "../lib/prisma";
 import { AuthTokenPayload, verifyToken } from "../lib/jwt";
 
 declare global {
@@ -18,18 +19,80 @@ export function extractBearerToken(req: Request): string | null {
   return token.trim();
 }
 
+function getSessionToken(req: Request): string | null {
+  const sessionCookie = req.headers.cookie
+    ?.split(";")
+    .map((item) => item.trim())
+    .find((item) => item.startsWith("krikbuzz_session="))
+    ?.slice("krikbuzz_session=".length);
+  return sessionCookie || extractBearerToken(req);
+}
+
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
-  const token = extractBearerToken(req);
+  const token = getSessionToken(req);
   if (!token) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
 
   try {
-    req.user = verifyToken(token);
-    next();
+    const claims = verifyToken(token);
+    void prisma.user
+      .findUnique({
+        where: { id: claims.sub },
+        select: { id: true, email: true, name: true, role: true, suspendedAt: true },
+      })
+      .then((user) => {
+        if (!user) {
+          res.status(401).json({ error: "Invalid or expired session" });
+          return;
+        }
+        if (user.suspendedAt) {
+          res.status(403).json({ error: "This account is suspended" });
+          return;
+        }
+        req.user = {
+          sub: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        };
+        next();
+      })
+      .catch(next);
   } catch {
     res.status(401).json({ error: "Invalid or expired token" });
+  }
+}
+
+export function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
+  const token = getSessionToken(req);
+  if (!token) {
+    next();
+    return;
+  }
+
+  try {
+    const claims = verifyToken(token);
+    void prisma.user
+      .findUnique({
+        where: { id: claims.sub },
+        select: { id: true, email: true, name: true, role: true, suspendedAt: true },
+      })
+      .then((user) => {
+        if (user && !user.suspendedAt) {
+          req.user = {
+            sub: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+          };
+        }
+        next();
+      })
+      .catch(next);
+  } catch {
+    next();
   }
 }
 

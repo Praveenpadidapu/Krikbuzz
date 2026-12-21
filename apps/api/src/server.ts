@@ -13,13 +13,24 @@ async function main() {
 
   const app = createApp();
   const server = http.createServer(app);
+  const persistedSimulator = await prisma.appSetting.findUnique({
+    where: { id: "global" },
+    select: { simulatorStatus: true, simulatorIntervalMs: true },
+  });
 
   wsHub.attach(server);
 
   server.listen(env.PORT, () => {
     console.log(`Krikbuzz API listening on http://localhost:${env.PORT}`);
     console.log(`WebSocket hub ready on ws://localhost:${env.PORT}/ws`);
-    startSimulator("demo");
+    if (persistedSimulator?.simulatorStatus === "running") {
+      startSimulator("demo", {
+        force: true,
+        intervalMs: persistedSimulator.simulatorIntervalMs,
+      });
+    } else if (!persistedSimulator) {
+      startSimulator("demo");
+    }
   });
 
   const shutdown = async (signal: string) => {

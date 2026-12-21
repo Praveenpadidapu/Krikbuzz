@@ -12,9 +12,9 @@ import {
 
 interface PredictionsPanelProps {
   matchId: string;
+  status: "live" | "completed" | "upcoming";
   latestBall: BallItem | undefined;
   liveLeaderboard: LeaderboardEntry[] | null;
-  token: string | null;
   user: AuthUser | null;
   onRequireAuth: () => void;
 }
@@ -23,9 +23,9 @@ const BUCKETS: PredictionBucket[] = ["0-5", "6-10", "11+"];
 
 export function PredictionsPanel({
   matchId,
+  status,
   latestBall,
   liveLeaderboard,
-  token,
   user,
   onRequireAuth,
 }: PredictionsPanelProps) {
@@ -56,22 +56,23 @@ export function PredictionsPanel({
   }, [liveLeaderboard]);
 
   useEffect(() => {
-    if (!token) {
+    if (!user) {
       setMyPredictions([]);
       return;
     }
     api
-      .getMyPredictions(matchId, token)
+      .getMyPredictions(matchId)
       .then((res) => setMyPredictions(res.predictions))
       .catch(() => {});
-  }, [matchId, token, liveLeaderboard]);
+  }, [matchId, user, liveLeaderboard]);
 
   const alreadyPredicted = myPredictions.some(
     (p) => p.innings === currentInnings && p.overNumber === nextOver,
   );
+  const predictionsOpen = status === "live";
 
   const handlePredict = async () => {
-    if (!token || !user) {
+    if (!user) {
       onRequireAuth();
       return;
     }
@@ -81,7 +82,6 @@ export function PredictionsPanel({
       const res = await api.submitPrediction(
         matchId,
         { innings: currentInnings, over: nextOver, bucket },
-        token,
       );
       setMyPredictions((prev) => [...prev, res.prediction]);
       setFeedback({
@@ -114,6 +114,12 @@ export function PredictionsPanel({
           <strong className="text-amber-300">3 pts</strong>
         </p>
 
+        {!predictionsOpen ? (
+          <p className="mt-3 rounded-xl bg-pitch-950 px-3 py-2 text-xs text-slate-300">
+            {status === "completed" ? "Predictions are closed for this match." : "Predictions open when the match goes live."}
+          </p>
+        ) : (
+          <>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {BUCKETS.map((b) => (
             <button
@@ -123,7 +129,7 @@ export function PredictionsPanel({
               aria-pressed={bucket === b}
               className={`rounded-xl border py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-turf-400 ${
                 bucket === b
-                  ? "border-turf-400 bg-turf-500/20 text-turf-300"
+                  ? "border-amber-500 bg-amber-500/20 text-amber-300"
                   : "border-pitch-700 bg-pitch-950 text-slate-200 hover:border-pitch-600"
               }`}
             >
@@ -136,7 +142,7 @@ export function PredictionsPanel({
           type="button"
           disabled={submitting || alreadyPredicted}
           onClick={handlePredict}
-          className="mt-3 w-full rounded-xl bg-turf-500 py-2.5 text-sm font-semibold text-pitch-950 transition hover:bg-turf-400 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-turf-400"
+          className="mt-3 w-full rounded-xl bg-turf-500 py-2.5 text-sm font-semibold text-white transition hover:bg-turf-600 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-turf-400"
         >
           {alreadyPredicted
             ? `Predicted for Over ${nextOver}`
@@ -152,12 +158,14 @@ export function PredictionsPanel({
             role="status"
             className={`mt-2.5 rounded-xl px-3 py-2 text-xs ${
               feedback.type === "ok"
-                ? "bg-emerald-950/60 text-emerald-300"
-                : "bg-rose-950/60 text-rose-200"
+                ? "bg-amber-950/60 text-amber-200"
+                : "border border-pitch-700 bg-pitch-800 text-slate-200"
             }`}
           >
             {feedback.text}
           </p>
+        )}
+          </>
         )}
       </div>
 

@@ -11,7 +11,7 @@ function getBallBadge(ball: BallItem): { label: string; className: string } {
   if (ball.isWicket) {
     return {
       label: "W",
-      className: "bg-rose-500 text-white",
+      className: "border border-pitch-700 bg-pitch-800 text-amber-400",
     };
   }
   if (ball.extraType === "wide") {
@@ -29,13 +29,13 @@ function getBallBadge(ball: BallItem): { label: string; className: string } {
   if (ball.runsBatter === 6) {
     return {
       label: "6",
-      className: "bg-purple-500 text-white",
+      className: "bg-amber-500 text-black",
     };
   }
   if (ball.runsBatter === 4) {
     return {
       label: "4",
-      className: "bg-turf-500 text-pitch-950",
+      className: "bg-amber-500 text-black",
     };
   }
   if (ball.totalRuns === 0) {
@@ -46,7 +46,7 @@ function getBallBadge(ball: BallItem): { label: string; className: string } {
   }
   return {
     label: String(ball.totalRuns),
-    className: "bg-sky-500/20 text-sky-300 border border-sky-500/40",
+    className: "bg-amber-500/20 text-amber-300 border border-amber-500/40",
   };
 }
 

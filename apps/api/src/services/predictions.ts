@@ -10,6 +10,8 @@ export interface LeaderboardEntry {
   name: string;
   points: number;
   predictionsCount: number;
+  correctPredictions: number;
+  accuracy: number;
 }
 
 /**
@@ -43,29 +45,48 @@ export function scorePrediction(
 
 export async function getLeaderboard(matchId: string): Promise<LeaderboardEntry[]> {
   const grouped = await prisma.prediction.groupBy({
-    by: ["userId"],
+    by: ["userId", "pointsAwarded"],
     where: {
       matchId,
       scoredAt: { not: null },
     },
-    _sum: { pointsAwarded: true },
     _count: { id: true },
   });
 
   if (grouped.length === 0) return [];
 
   const users = await prisma.user.findMany({
-    where: { id: { in: grouped.map((g) => g.userId) } },
+    where: { id: { in: [...new Set(grouped.map((g) => g.userId))] } },
     select: { id: true, name: true },
   });
   const nameById = new Map(users.map((u) => [u.id, u.name]));
 
-  return grouped
-    .map((row) => ({
-      userId: row.userId,
-      name: nameById.get(row.userId) ?? "Fan",
-      points: row._sum.pointsAwarded ?? 0,
-      predictionsCount: row._count.id,
+  const totals = new Map<
+    string,
+    { points: number; predictionsCount: number; correctPredictions: number }
+  >();
+  for (const row of grouped) {
+    const total = totals.get(row.userId) ?? {
+      points: 0,
+      predictionsCount: 0,
+      correctPredictions: 0,
+    };
+    const count = row._count.id;
+    total.points += (row.pointsAwarded ?? 0) * count;
+    total.predictionsCount += count;
+    if (row.pointsAwarded === 10) total.correctPredictions += count;
+    totals.set(row.userId, total);
+  }
+
+  return [...totals.entries()]
+    .map(([userId, total]) => ({
+      userId,
+      name: nameById.get(userId) ?? "Fan",
+      ...total,
+      accuracy:
+        total.predictionsCount > 0
+          ? Number(((total.correctPredictions / total.predictionsCount) * 100).toFixed(1))
+          : 0,
     }))
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }
@@ -75,12 +96,14 @@ export async function getLeaderboard(matchId: string): Promise<LeaderboardEntry[
  */
 export async function scoreOverPredictions(
   matchId: string,
+  cycle: number,
   innings: number,
   overNumber: number,
 ): Promise<number> {
   const pending = await prisma.prediction.findMany({
     where: {
       matchId,
+      cycle,
       innings,
       overNumber,
       scoredAt: null,
@@ -92,6 +115,7 @@ export async function scoreOverPredictions(
   const sumResult = await prisma.ball.aggregate({
     where: {
       matchId,
+      cycle,
       innings,
       overNumber,
     },
@@ -101,10 +125,10 @@ export async function scoreOverPredictions(
   const actualRuns = sumResult._sum.totalRuns ?? 0;
   const now = new Date();
 
-  await prisma.$transaction(
-    pending.map((prediction) =>
-      prisma.prediction.update({
-        where: { id: prediction.id },
+  await prisma.$transaction(async (tx) => {
+    for (const prediction of pending) {
+      await tx.prediction.updateMany({
+        where: { id: prediction.id, scoredAt: null },
         data: {
           actualRuns,
           pointsAwarded: scorePrediction(
@@ -113,9 +137,9 @@ export async function scoreOverPredictions(
           ),
           scoredAt: now,
         },
-      }),
-    ),
-  );
+      });
+    }
+  });
 
   const leaderboard = await getLeaderboard(matchId);
   wsHub.broadcastEvent({
@@ -133,7 +157,7 @@ export function registerPredictionScoringHook(): void {
   if (hookRegistered) return;
   hookRegistered = true;
 
-  onOverCompleted(async ({ matchId, innings, overNumber }) => {
-    await scoreOverPredictions(matchId, innings, overNumber);
+  onOverCompleted(async ({ matchId, cycle, innings, overNumber }) => {
+    await scoreOverPredictions(matchId, cycle, innings, overNumber);
   });
 }

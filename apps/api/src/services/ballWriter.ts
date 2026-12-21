@@ -10,6 +10,7 @@ import {
 import { serializeBallEvent, wsHub } from "../ws/hub";
 import { generateAndBroadcastCommentary } from "./aiCommentary";
 import { generateInningsSummary } from "./inningsSummary";
+import { getBattingOrder, getBowlingOrder } from "./lineups";
 
 export interface DeliveryInput {
   matchId: string;
@@ -33,6 +34,7 @@ export interface RecordedDelivery {
 
 export type OverCompletedListener = (payload: {
   matchId: string;
+  cycle: number;
   innings: number;
   overNumber: number;
 }) => Promise<void> | void;
@@ -53,15 +55,44 @@ export async function recordDelivery(input: DeliveryInput): Promise<RecordedDeli
   const wicketType = isWicket ? input.wicketType ?? "caught" : null;
 
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM matches WHERE id = ${input.matchId} FOR UPDATE`;
     const match = await tx.match.findUnique({ where: { id: input.matchId } });
     if (!match) {
       throw new HttpError(404, `Match '${input.matchId}' not found`);
     }
+    if (match.status === MatchStatus.completed) {
+      throw new HttpError(409, "Cannot record deliveries for a completed match");
+    }
+
+    const battingTeam = match.innings === 1 ? match.teamA : match.teamB;
+    const bowlingTeam = match.innings === 1 ? match.teamB : match.teamA;
+    const battingOrder = getBattingOrder(battingTeam);
+    const bowlingOrder = getBowlingOrder(bowlingTeam);
+    const state = await tx.inningsState.upsert({
+      where: {
+        matchId_cycle_innings: {
+          matchId: match.id,
+          cycle: match.cycle,
+          innings: match.innings,
+        },
+      },
+      update: {},
+      create: {
+        matchId: match.id,
+        cycle: match.cycle,
+        innings: match.innings,
+        battingTeam,
+        striker: input.batter,
+        nonStriker: battingOrder.find((player) => player !== input.batter) ?? battingOrder[1],
+        currentBowler: input.bowler,
+      },
+    });
 
     // Find latest ball for the current innings to compute accurate running totals.
     const latestBall = await tx.ball.findFirst({
       where: {
         matchId: match.id,
+        cycle: match.cycle,
         innings: match.innings,
       },
       orderBy: { seq: "desc" },
@@ -76,16 +107,74 @@ export async function recordDelivery(input: DeliveryInput): Promise<RecordedDeli
     const nextScoreRuns = prevRuns + totalRuns;
     const nextScoreWickets = Math.min(10, prevWickets + (isWicket ? 1 : 0));
     const maxLegalBalls = match.oversLimit * 6;
+    const inningsCompleted =
+      nextScoreWickets >= 10 || position.nextLegalBalls >= maxLegalBalls;
+
+    let nextStriker = input.batter || state.striker;
+    let nextNonStriker = state.nonStriker;
+    let nextBatterIndex = state.nextBatterIndex;
+    let nextBowlerIndex = state.nextBowlerIndex;
+    let nextBowler = input.bowler || state.currentBowler;
+    if (isWicket) {
+      nextStriker = battingOrder[nextBatterIndex] ?? nextStriker;
+      nextBatterIndex += 1;
+    } else {
+      const completedRuns =
+        extraType === ExtraType.wide
+          ? 0
+          : runsBatter +
+            (extraType === ExtraType.bye || extraType === ExtraType.legbye
+              ? runsExtras
+              : 0);
+      if (completedRuns % 2 === 1) {
+        [nextStriker, nextNonStriker] = [nextNonStriker, nextStriker];
+      }
+    }
+
+    if (position.overCompleted) {
+      [nextStriker, nextNonStriker] = [nextNonStriker, nextStriker];
+      nextBowler = bowlingOrder[nextBowlerIndex % bowlingOrder.length];
+      nextBowlerIndex = (nextBowlerIndex + 1) % bowlingOrder.length;
+    }
+
+    let nextInnings = match.innings;
+    let nextCycle = match.cycle;
+    let matchCycleRolledOver = false;
+    if (inningsCompleted) {
+      if (match.innings === 1) {
+        nextInnings = 2;
+      } else {
+        nextInnings = 1;
+        nextCycle = match.cycle + 1;
+        matchCycleRolledOver = true;
+      }
+    }
+
+    const nextBattingTeam = nextInnings === 1 ? match.teamA : match.teamB;
+    const nextBowlingTeam = nextInnings === 1 ? match.teamB : match.teamA;
+    const eventStriker = inningsCompleted
+      ? getBattingOrder(nextBattingTeam)[0]
+      : nextStriker;
+    const eventNonStriker = inningsCompleted
+      ? getBattingOrder(nextBattingTeam)[1]
+      : nextNonStriker;
+    const eventBowler = inningsCompleted
+      ? getBowlingOrder(nextBowlingTeam)[0]
+      : nextBowler;
 
     const ball = await tx.ball.create({
       data: {
         matchId: match.id,
         seq: nextSeq,
+        cycle: match.cycle,
         innings: match.innings,
         overNumber: position.overNumber,
         ballInOver: position.ballInOver,
         batter: input.batter,
         bowler: input.bowler,
+        strikerAfter: eventStriker,
+        nonStrikerAfter: eventNonStriker,
+        currentBowlerAfter: eventBowler,
         runsBatter,
         runsExtras,
         totalRuns,
@@ -100,22 +189,38 @@ export async function recordDelivery(input: DeliveryInput): Promise<RecordedDeli
       },
     });
 
-    const inningsCompleted =
-      nextScoreWickets >= 10 || position.nextLegalBalls >= maxLegalBalls;
-
-    let nextInnings = match.innings;
-    let nextCycle = match.cycle;
-    let matchCycleRolledOver = false;
+    await tx.inningsState.update({
+      where: { id: state.id },
+      data: {
+        striker: nextStriker,
+        nonStriker: nextNonStriker,
+        currentBowler: nextBowler,
+        nextBatterIndex,
+        nextBowlerIndex,
+        completed: inningsCompleted,
+      },
+    });
 
     if (inningsCompleted) {
-      if (match.innings === 1) {
-        nextInnings = 2;
-      } else {
-        // Loop seamlessly for always-live demo match (advance to a fresh match cycle).
-        nextInnings = 1;
-        nextCycle = match.cycle + 1;
-        matchCycleRolledOver = true;
-      }
+      await tx.inningsState.upsert({
+        where: {
+          matchId_cycle_innings: {
+            matchId: match.id,
+            cycle: nextCycle,
+            innings: nextInnings,
+          },
+        },
+        update: {},
+        create: {
+          matchId: match.id,
+          cycle: nextCycle,
+          innings: nextInnings,
+          battingTeam: nextBattingTeam,
+          striker: eventStriker,
+          nonStriker: eventNonStriker,
+          currentBowler: eventBowler,
+        },
+      });
     }
 
     await tx.match.update({
@@ -154,6 +259,7 @@ export async function recordDelivery(input: DeliveryInput): Promise<RecordedDeli
       try {
         await listener({
           matchId: result.ball.matchId,
+          cycle: result.ball.cycle,
           innings: result.ball.innings,
           overNumber: result.ball.overNumber,
         });
@@ -165,7 +271,11 @@ export async function recordDelivery(input: DeliveryInput): Promise<RecordedDeli
 
   // G2: asynchronously generate 3-highlight innings summary when an innings ends.
   if (result.inningsCompleted) {
-    void generateInningsSummary(result.ball.matchId, result.ball.innings).catch((err) => {
+    void generateInningsSummary(
+      result.ball.matchId,
+      result.ball.cycle,
+      result.ball.innings,
+    ).catch((err) => {
       console.error("Innings summary error:", err);
     });
   }

@@ -8,6 +8,9 @@ import { simulateRouter } from "./routes/simulate";
 import { predictionsRouter } from "./routes/predictions";
 import { chatRouter } from "./routes/chat";
 import { askRouter } from "./routes/ask";
+import { favoritesRouter } from "./routes/favorites";
+import { adminRouter } from "./routes/admin";
+import { dashboardRouter } from "./routes/dashboard";
 import { errorHandler } from "./middleware/errorHandler";
 
 export function createApp() {
@@ -28,6 +31,9 @@ export function createApp() {
   app.use("/api", predictionsRouter);
   app.use("/api", chatRouter);
   app.use("/api", askRouter);
+  app.use("/api", favoritesRouter);
+  app.use("/api", adminRouter);
+  app.use("/api", dashboardRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });

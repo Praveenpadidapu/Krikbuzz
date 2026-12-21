@@ -10,7 +10,7 @@ import { wsHub } from "../ws/hub";
 export const chatRouter = Router();
 
 const chatBodySchema = z.object({
-  text: z.string().trim().min(1, "Message cannot be empty").max(500),
+  text: z.string().trim().min(1, "Message cannot be empty").max(300),
 });
 
 chatRouter.get("/matches/:id/chat", async (req, res, next) => {
@@ -49,6 +49,22 @@ chatRouter.post("/matches/:id/chat", requireAuth, async (req, res, next) => {
     const { text } = chatBodySchema.parse(req.body);
     const user = req.user!;
 
+    const account = await prisma.user.findUnique({
+      where: { id: user.sub },
+      select: { suspendedAt: true, chatMutedUntil: true, chatBannedAt: true },
+    });
+    if (!account || account.suspendedAt) {
+      throw new HttpError(403, "This account cannot post in chat");
+    }
+    if (account.chatBannedAt) {
+      throw new HttpError(403, "This account is banned from chat");
+    }
+    if (account.chatMutedUntil && account.chatMutedUntil > new Date()) {
+      const retryAfter = Math.ceil((account.chatMutedUntil.getTime() - Date.now()) / 1000);
+      res.setHeader("Retry-After", retryAfter.toString());
+      throw new HttpError(429, "Your chat access is temporarily muted");
+    }
+
     const match = await prisma.match.findUnique({
       where: { id: matchId },
       select: { id: true },
@@ -57,8 +73,11 @@ chatRouter.post("/matches/:id/chat", requireAuth, async (req, res, next) => {
       throw new HttpError(404, `Match '${matchId}' not found`);
     }
 
-    // 1. Rate limit: 5 messages per 10 seconds per user.
-    const rateLimit = await checkChatRateLimit(user.sub, 5, 10_000);
+    // One message per two seconds per user.
+    const rateLimit = await checkChatRateLimit(user.sub, 1, 2_000);
+    if (rateLimit.unavailable) {
+      throw new HttpError(503, "Chat rate limiting is temporarily unavailable");
+    }
     if (!rateLimit.allowed) {
       res.setHeader(
         "Retry-After",
@@ -66,14 +85,27 @@ chatRouter.post("/matches/:id/chat", requireAuth, async (req, res, next) => {
       );
       throw new HttpError(
         429,
-        "Rate limit exceeded: max 5 messages per 10 seconds",
+        "Please wait two seconds before sending another message",
       );
     }
 
     // 2. AI + rule-based moderation before storing or broadcasting.
     const moderation = await moderateChatMessage(text);
     if (!moderation.allowed) {
-      throw new HttpError(422, moderation.reason || "Message blocked by moderation");
+      await prisma.moderationFlag.create({
+        data: {
+          matchId,
+          userId: user.sub,
+          userName: user.name,
+          text,
+          reason: moderation.reason || "Message blocked by moderation",
+          source: moderation.source,
+        },
+      });
+      throw new HttpError(
+        422,
+        moderation.reason || "Message blocked by moderation",
+      );
     }
 
     const saved = await prisma.chatMessage.create({

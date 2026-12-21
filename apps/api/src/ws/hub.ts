@@ -20,11 +20,15 @@ export function serializeBallEvent(ball: Ball): BallWsEvent {
     seq: ball.seq,
     matchId: ball.matchId,
     id: ball.id,
+    cycle: ball.cycle,
     innings: ball.innings,
     overNumber: ball.overNumber,
     ballInOver: ball.ballInOver,
     batter: ball.batter,
     bowler: ball.bowler,
+    striker: ball.strikerAfter ?? ball.batter,
+    nonStriker: ball.nonStrikerAfter ?? "",
+    currentBowler: ball.currentBowlerAfter ?? ball.bowler,
     runsBatter: ball.runsBatter,
     runsExtras: ball.runsExtras,
     totalRuns: ball.totalRuns,
@@ -189,6 +193,10 @@ class MatchWsHub {
       total += room.size;
     }
     return total;
+  }
+
+  getClientCount(): number {
+    return this.wss?.clients.size ?? 0;
   }
 
   close(): void {

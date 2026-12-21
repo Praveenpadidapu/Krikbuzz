@@ -2,8 +2,11 @@ import { Router } from "express";
 import { ExtraType } from "@prisma/client";
 import { z } from "zod";
 import { requireAdmin, requireAuth } from "../middleware/auth";
+import { prisma } from "../lib/prisma";
+import { HttpError } from "../middleware/errorHandler";
 import { recordDelivery } from "../services/ballWriter";
 import { generateSimulatedDelivery } from "../services/simulator";
+import { getBattingOrder, getBowlingOrder } from "../services/lineups";
 
 export const simulateRouter = Router();
 
@@ -29,7 +32,40 @@ simulateRouter.post(
     try {
       const matchId = req.params.id;
       const body = simulateBodySchema.parse(req.body);
-      const generated = generateSimulatedDelivery(matchId);
+      const match = await prisma.match.findUnique({
+        where: { id: matchId },
+        select: { innings: true, cycle: true, teamA: true, teamB: true },
+      });
+      if (!match) {
+        throw new HttpError(404, `Match '${matchId}' not found`);
+      }
+      const battingTeam = match.innings === 1 ? match.teamA : match.teamB;
+      const bowlingTeam = match.innings === 1 ? match.teamB : match.teamA;
+      const state = await prisma.inningsState.upsert({
+        where: {
+          matchId_cycle_innings: {
+            matchId,
+            cycle: match.cycle,
+            innings: match.innings,
+          },
+        },
+        update: {},
+        create: {
+          matchId,
+          cycle: match.cycle,
+          innings: match.innings,
+          battingTeam,
+          striker: getBattingOrder(battingTeam)[0],
+          nonStriker: getBattingOrder(battingTeam)[1],
+          currentBowler: getBowlingOrder(bowlingTeam)[0],
+        },
+      });
+      const generated = generateSimulatedDelivery(
+        matchId,
+        match.innings,
+        { batter: state.striker, bowler: state.currentBowler },
+        { teamA: match.teamA, teamB: match.teamB },
+      );
 
       const recorded = await recordDelivery({
         matchId,

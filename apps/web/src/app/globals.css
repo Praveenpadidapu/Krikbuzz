@@ -4,14 +4,283 @@
 
 :root {
   color-scheme: dark;
+  --bg: #0b0b0c;
+  --surface: #141416;
+  --surface-2: #1c1c1f;
+  --border: #2a2a2e;
+  --text: #f5f5f5;
+  --muted: #9a9aa0;
+  --accent: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, 0.12);
+  --danger: #b91c1c;
+  --primary: var(--accent);
+  --primary-strong: #d97706;
+  --on-primary: #111111;
+  --page-bg: var(--bg);
+  --card-bg: var(--surface);
+  --surface-subtle: var(--surface-2);
+  --surface-raised: #242428;
+  --border-strong: #3a3a40;
+  --text-primary: var(--text);
+  --text-secondary: #d4d4d8;
+  --text-muted: var(--muted);
+  --surface-shadow: none;
 }
 
 body {
-  background-color: #050b0e;
-  color: #f1f5f9;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 14px;
   font-feature-settings: "tnum" on, "lnum" on;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.classic-app {
+  color-scheme: dark;
+  background: var(--page-bg);
+  color: var(--text-primary);
+}
+
+.classic-app[data-theme="light"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f5f5f5;
+  --border: #e4e4e7;
+  --text: #18181b;
+  --muted: #52525b;
+  --accent: #a16207;
+  --accent-soft: rgba(161, 98, 7, 0.12);
+  --page-bg: var(--bg);
+  --card-bg: var(--surface);
+  --surface-subtle: var(--surface-2);
+  --surface-raised: #eeeeef;
+  --border-strong: #d4d4d8;
+  --text-primary: var(--text);
+  --text-secondary: #3f3f46;
+  --text-muted: var(--muted);
+  --primary: var(--accent);
+  --primary-strong: #854d0e;
+  --on-primary: #ffffff;
+  color-scheme: light;
+}
+
+.classic-app .text-white,
+.classic-app .text-slate-100 {
+  color: var(--text-primary);
+}
+
+.classic-app .text-slate-200,
+.classic-app .text-slate-300 {
+  color: var(--text-secondary);
+}
+
+.classic-app .text-slate-400,
+.classic-app .text-slate-500 {
+  color: var(--text-muted);
+}
+
+.classic-app .text-turf-500,
+.classic-app .text-turf-400,
+.classic-app .text-amber-400 {
+  color: var(--accent);
+}
+
+.classic-app .bg-pitch-950 {
+  background-color: var(--page-bg);
+}
+
+.classic-app .bg-pitch-900 {
+  background-color: var(--card-bg);
+  box-shadow: var(--surface-shadow);
+}
+
+.classic-app .bg-pitch-850 {
+  background-color: var(--surface-subtle);
+}
+
+.classic-app .bg-pitch-800 {
+  background-color: var(--surface-raised);
+}
+
+.classic-app .border-pitch-800,
+.classic-app .divide-pitch-800 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border);
+}
+
+.classic-app .border-pitch-700 {
+  border-color: var(--border-strong);
+}
+
+.classic-app .bg-turf-500,
+.classic-app .bg-turf-600,
+.classic-app .bg-amber-500 {
+  background-color: var(--accent);
+}
+
+.classic-app .text-black {
+  color: var(--on-primary);
+}
+
+.classic-app .bg-turf-500.text-white,
+.classic-app .bg-turf-600.text-white,
+.classic-app .bg-amber-500.text-black {
+  color: var(--on-primary);
+}
+
+.classic-app .bg-amber-50,
+.classic-app .bg-amber-100,
+.classic-app .bg-amber-950\/60 {
+  background-color: var(--accent-soft);
+}
+
+.classic-app .text-amber-900,
+.classic-app .text-amber-800,
+.classic-app .text-amber-300,
+.classic-app .text-amber-200 {
+  color: var(--accent);
+}
+
+.scoreboard-header {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--card-bg) 96%, transparent);
+}
+
+.scorecard-hero {
+  border-color: var(--border);
+  background: linear-gradient(118deg, var(--bg) 0%, var(--surface) 58%, var(--surface-2) 100%);
+}
+
+.score-update {
+  border-radius: 0.25rem;
+  animation: score-update 650ms ease-out;
+}
+
+@keyframes score-update {
+  from {
+    background-color: rgba(245, 158, 11, 0.18);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.bottom-navigation {
+  min-height: calc(56px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: color-mix(in srgb, var(--card-bg) 96%, transparent);
+  border-color: var(--border);
+}
+
+.classic-app input,
+.classic-app textarea,
+.classic-app select {
+  color: var(--text-primary);
+}
+
+.classic-app button {
+  min-height: 40px;
+}
+
+.classic-app .rounded-2xl {
+  border-radius: 12px;
+}
+
+.classic-app main .p-4,
+.classic-app main .p-5 {
+  padding: 12px;
+}
+
+.classic-app h1 {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.classic-app h2 {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.classic-app input::placeholder,
+.classic-app textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.classic-app .ai-answer {
+  color: var(--text-primary);
+}
+
+.classic-app .ai-answer :where(p, li, strong, em, h1, h2, h3, blockquote, code, pre, th, td, a) {
+  color: inherit;
+}
+
+.classic-app .ai-answer a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.classic-app .ai-answer :where(ul, ol) {
+  padding-left: 1.4rem;
+}
+
+.classic-app .ai-answer ul {
+  list-style: disc;
+}
+
+.classic-app .ai-answer ol {
+  list-style: decimal;
+}
+
+.classic-app .ai-answer :where(table, pre) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.classic-app .ai-answer :where(th, td) {
+  border: 1px solid var(--border-strong);
+  padding: 0.35rem 0.5rem;
+}
+
+.classic-app .ai-answer code {
+  overflow-wrap: anywhere;
+}
+
+.classic-app .ai-answer blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.75rem;
+}
+
+.admin-input,
+.classic-app input,
+.classic-app textarea,
+.classic-app select {
+  max-width: 100%;
+}
+
+@media (max-width: 430px) {
+  .classic-app main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -17,9 +17,10 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
-  SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(500).max(3000).default(2500),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+  MODERATION_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

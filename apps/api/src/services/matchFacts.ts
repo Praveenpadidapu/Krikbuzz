@@ -9,11 +9,14 @@ export interface BatterStat {
   fours: number;
   sixes: number;
   strikeRate: number;
+  dismissal: string | null;
+  notOut: boolean;
 }
 
 export interface BowlerStat {
   name: string;
   wickets: number;
+  maidens: number;
   runsConceded: number;
   legalBalls: number;
   overs: string;
@@ -35,11 +38,20 @@ export interface MatchFactSheet {
   score: string;
   runs: number;
   wickets: number;
+  currentBatters: string[];
+  currentBowler: string | null;
   legalBalls: number;
   overs: string;
   runRate: number;
   topBatters: BatterStat[];
   topBowlers: BowlerStat[];
+  extras: {
+    wides: number;
+    noBalls: number;
+    byes: number;
+    legByes: number;
+    total: number;
+  };
   overSummaries: OverSummary[];
   fallOfWickets: Array<{
     seq: number;
@@ -70,7 +82,7 @@ export function buildMatchFactSheetFromBalls(
   balls: Ball[],
 ): MatchFactSheet {
   const inningsBalls = balls.filter((b) => b.innings === match.innings);
-  const activeBalls = inningsBalls.length > 0 ? inningsBalls : balls;
+  const activeBalls = inningsBalls;
   const latest = activeBalls[activeBalls.length - 1];
 
   const runs = latest?.scoreRuns ?? 0;
@@ -79,14 +91,31 @@ export function buildMatchFactSheetFromBalls(
 
   const battersMap = new Map<
     string,
-    { runs: number; balls: number; fours: number; sixes: number }
+    {
+      runs: number;
+      balls: number;
+      fours: number;
+      sixes: number;
+      dismissal: string | null;
+    }
   >();
   const bowlersMap = new Map<
     string,
-    { wickets: number; runsConceded: number; legalBalls: number }
+    { wickets: number; maidens: number; runsConceded: number; legalBalls: number }
+  >();
+  const bowlerOvers = new Map<
+    string,
+    Map<number, { runsConceded: number; legalBalls: number }>
   >();
   const oversMap = new Map<string, OverSummary>();
   const fallOfWickets: MatchFactSheet["fallOfWickets"] = [];
+  const extras = {
+    wides: 0,
+    noBalls: 0,
+    byes: 0,
+    legByes: 0,
+    total: 0,
+  };
 
   for (const ball of activeBalls) {
     // Batter stats (wides don't count as balls faced).
@@ -95,6 +124,7 @@ export function buildMatchFactSheetFromBalls(
       balls: 0,
       fours: 0,
       sixes: 0,
+      dismissal: null,
     };
     batter.runs += ball.runsBatter;
     if (ball.extraType !== ExtraType.wide) {
@@ -102,18 +132,54 @@ export function buildMatchFactSheetFromBalls(
     }
     if (ball.runsBatter === 4) batter.fours += 1;
     if (ball.runsBatter === 6) batter.sixes += 1;
+    if (ball.isWicket) {
+      batter.dismissal = `${ball.wicketType ?? "out"} b ${ball.bowler}`;
+    }
     battersMap.set(ball.batter, batter);
 
     // Bowler stats.
     const bowler = bowlersMap.get(ball.bowler) ?? {
       wickets: 0,
+      maidens: 0,
       runsConceded: 0,
       legalBalls: 0,
     };
-    bowler.runsConceded += ball.totalRuns;
+    bowler.runsConceded +=
+      ball.runsBatter +
+      (ball.extraType === ExtraType.wide || ball.extraType === ExtraType.noball
+        ? ball.runsExtras
+        : 0);
     if (ball.isLegal) bowler.legalBalls += 1;
-    if (ball.isWicket) bowler.wickets += 1;
+    if (
+      ball.isWicket &&
+      ball.extraType !== ExtraType.noball &&
+      !/run.?out|retired|obstructing|hit the ball twice|timed out/i.test(
+        ball.wicketType ?? "",
+      )
+    ) {
+      bowler.wickets += 1;
+    }
     bowlersMap.set(ball.bowler, bowler);
+
+    const oversByBowler = bowlerOvers.get(ball.bowler) ?? new Map();
+    const overStats = oversByBowler.get(ball.overNumber) ?? {
+      runsConceded: 0,
+      legalBalls: 0,
+    };
+    overStats.runsConceded +=
+      ball.runsBatter +
+      (ball.extraType === ExtraType.wide || ball.extraType === ExtraType.noball
+        ? ball.runsExtras
+        : 0);
+    if (ball.isLegal) overStats.legalBalls += 1;
+    oversByBowler.set(ball.overNumber, overStats);
+    bowlerOvers.set(ball.bowler, oversByBowler);
+
+    extras.total += ball.runsExtras;
+    if (ball.extraType === ExtraType.wide) extras.wides += ball.runsExtras;
+    if (ball.extraType === ExtraType.noball) extras.noBalls += ball.runsExtras;
+    if (ball.extraType === ExtraType.bye) extras.byes += ball.runsExtras;
+    if (ball.extraType === ExtraType.legbye) extras.legByes += ball.runsExtras;
 
     // Over summary.
     const overKey = `${ball.innings}-${ball.overNumber}`;
@@ -148,18 +214,26 @@ export function buildMatchFactSheetFromBalls(
       fours: s.fours,
       sixes: s.sixes,
       strikeRate: s.balls > 0 ? Number(((s.runs / s.balls) * 100).toFixed(2)) : 0,
+      dismissal: s.dismissal,
+      notOut: s.dismissal === null,
     }))
     .sort((a, b) => b.runs - a.runs || a.balls - b.balls);
 
   const topBowlers: BowlerStat[] = [...bowlersMap.entries()]
-    .map(([name, s]) => ({
-      name,
-      wickets: s.wickets,
-      runsConceded: s.runsConceded,
-      legalBalls: s.legalBalls,
-      overs: formatOvers(s.legalBalls),
-      economy: calculateRunRate(s.runsConceded, s.legalBalls),
-    }))
+    .map(([name, s]) => {
+      const completedMaidens = [...(bowlerOvers.get(name)?.values() ?? [])].filter(
+        (over) => over.legalBalls === 6 && over.runsConceded === 0,
+      ).length;
+      return {
+        name,
+        wickets: s.wickets,
+        maidens: completedMaidens,
+        runsConceded: s.runsConceded,
+        legalBalls: s.legalBalls,
+        overs: formatOvers(s.legalBalls),
+        economy: calculateRunRate(s.runsConceded, s.legalBalls),
+      };
+    })
     .sort((a, b) => b.wickets - a.wickets || a.economy - b.economy);
 
   const recentBalls = activeBalls.slice(-6).map((b) => ({
@@ -180,11 +254,14 @@ export function buildMatchFactSheetFromBalls(
     score: `${runs}/${wickets}`,
     runs,
     wickets,
+    currentBatters: [],
+    currentBowler: null,
     legalBalls,
     overs: formatOvers(legalBalls),
     runRate: calculateRunRate(runs, legalBalls),
     topBatters,
     topBowlers,
+    extras,
     overSummaries: [...oversMap.values()],
     fallOfWickets,
     recentBalls,
@@ -194,12 +271,12 @@ export function buildMatchFactSheetFromBalls(
 export async function getMatchFactSheet(matchId: string): Promise<MatchFactSheet | null> {
   const match = await prisma.match.findUnique({
     where: { id: matchId },
-    select: { id: true, title: true, innings: true },
+    select: { id: true, title: true, innings: true, cycle: true },
   });
   if (!match) return null;
 
   const balls = await prisma.ball.findMany({
-    where: { matchId },
+    where: { matchId, cycle: match.cycle },
     orderBy: { seq: "asc" },
   });
 

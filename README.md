@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A mobile-first, real-time cricket match centre with WebSocket live scores, reliable `since=<seq>` reconnect replay, non-blocking AI commentary, over predictions & live leaderboard, AI-moderated fan chat, and grounded **"Ask the match"** Q&A.
+A mobile-first cricket match-centre prototype with WebSocket score updates and reconnect replay, a simulated demo match, delivery-derived scorecards, and grounded **"Ask the match"** Q&A. See [Current implementation and limitations](#current-implementation-and-limitations) before treating prototype data or feature status as production-ready.
 
 ---
 
@@ -15,7 +15,8 @@ A mobile-first, real-time cricket match centre with WebSocket live scores, relia
 npm install
 cp .env.example .env
 ```
-*(Add your own `GEMINI_API_KEY` to `.env` for live Gemini responses; without it, deterministic factual fallbacks keep every feature running safely.)*
+`GEMINI_API_KEY` enables provider-backed commentary and AI responses. Chat works without an AI key using local moderation rules; optionally set `MODERATION_API_KEY` or `OPENAI_API_KEY` to enable OpenAI moderation.
+Before seeding, set a unique `SEED_ADMIN_PASSWORD` in `.env`; there is no built-in admin password. Set `SEED_FAN_PASSWORD` only if you also want a seeded fan account.
 
 ### 2. Start PostgreSQL & Redis
 ```bash
@@ -23,13 +24,13 @@ npm run db:up
 ```
 > **Note:** Docker Postgres is mapped to host port **`5439`** by default to avoid conflicts with local Postgres services on `5432`/`5433`.
 
-### 3. Run migrations & seed test accounts
+### 3. Run migrations & seed demo data and optional local test accounts
 ```bash
 npm run db:migrate
 npm run db:seed
 ```
 
-### 4. Start the API (with always-live `demo` simulator) and Web client
+### 4. Start the API (with the shared `demo` simulator) and Web client
 In terminal 1:
 ```bash
 npm run build:api
@@ -48,72 +49,87 @@ Open **`http://localhost:3000`** (API at `http://localhost:4000`, WebSocket at `
 See [.env.example](.env.example) for all configuration keys:
 - `DATABASE_URL` — PostgreSQL connection string
 - `REDIS_URL` — Redis connection string (rate limiting & optional multi-instance scaling)
-- `JWT_SECRET`, `JWT_EXPIRES_IN` — Bearer token signing
-- `RUN_SIMULATOR`, `SIMULATOR_INTERVAL_MS` — Enable `demo` match simulator on **one** leader instance (`<= 3000ms`)
+- `JWT_SECRET`, `JWT_EXPIRES_IN` — Signed, HttpOnly cookie session
+- `RUN_SIMULATOR` — Enable the shared `demo` simulator on **one** API instance; balls are 30–40 seconds apart
 - `GEMINI_API_KEY`, `GEMINI_MODEL` — LLM provider (defaults to `gemini-2.5-flash`)
+- `MODERATION_API_KEY` or `OPENAI_API_KEY` — Optional OpenAI chat moderation; local rules remain active as fallback
+- `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` — Seed-created admin account; a password must be supplied and there is no built-in default
+- `SEED_FAN_EMAIL`, `SEED_FAN_PASSWORD` — Optional seeded fan account, created only when its password is supplied
 - `CORS_ORIGIN` — Allowed frontend origin(s)
 - `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL` — Optional frontend overrides for deployment
 
 ---
 
-## Test Logins (Seeded by `apps/api/prisma/seed.ts`)
+## Seeded Accounts
 
-| Role | Email | Password |
-|---|---|---|
-| `admin` | `admin@krikbuzz.live` | `Admin@12345` |
-| `fan` | `fan@krikbuzz.live` | `Fan@12345` |
-
-> Public `POST /api/auth/signup` always assigns the `fan` role server-side (ignoring any client-supplied role).
+The seed script creates an admin with `SEED_ADMIN_EMAIL` (default `admin@krikbuzz.live`) and the password you set in `SEED_ADMIN_PASSWORD`. It creates a fan account only when `SEED_FAN_PASSWORD` is set. No default account passwords are shipped. Public `POST /api/auth/signup` always assigns the `fan` role server-side; the client cannot grant itself admin privileges.
 
 ---
 
-## Feature Status
+## Current Implementation and Limitations
 
 | ID | Feature | Status | Details |
 |---|---|---|---|
-| M1 | Auth & roles (`fan` / `admin`) | Complete | bcryptjs + JWT Bearer tokens; `signup` forces `fan`; `/simulate` enforces `401`/`403` |
-| M2 | Sequenced live feed & scoreboard | Complete | Atomic `seq`, legal balls only (wides/no-balls excluded), `X.Y` overs, safe run rate, infinite `demo` loop |
-| M3 | Realtime WS hub & reconnect replay | Complete | Native `/ws?matchId=<id>&since=<seq>`, buffering → DB replay → deduped flush → live |
-| M4 | Predictions & live leaderboard | Complete | `0-5`, `6-10`, `11+`, locked when over starts, DB unique constraint, 10/3/0 scoring, live WS push |
-| M5 | Fan chat, rate limit & moderation | Complete | Realtime WS chat, Redis sliding window (`5 / 10s` → `429`), AI + rule moderation (`422`) |
-| M6a | Non-blocking AI commentary | Complete | Generated asynchronously *after* ball broadcast; WS `"type": "commentary"` patch |
-| M6b | Grounded "Ask the match" | Complete | Deterministic SQL/ball fact sheet, out-of-scope refusal, numeric grounding guard |
-| M7 | Mobile-first UI & accessibility | Complete | Responsive 4-tab mobile / 3-col desktop, loading/empty/error states, `aria-live`, keyboard ESC |
-| G2 | AI innings summary (3 highlights) | Complete | Async summary persisted on innings completion; `GET /api/matches/:id/summary` |
-| Bonus | Offline PWA scorecard | Complete | `manifest.json`, `sw.js`, cached last known score snapshot |
-| Bonus | Voice "Ask the match" | Complete | Web Speech API microphone button in `AskMatchPanel` |
+| API auth | Available | Signup/login use bcrypt-hashed passwords and signed HttpOnly, SameSite cookies. Public signup assigns `fan`; API admin routes and the `/admin` page check the current database role. |
+| Sequenced score feed | Available for the demo | Deliveries persist with increasing sequence numbers; scoreboard values count legal balls only. One server-side simulator emits a ball every 30–40 seconds. Demo data is simulated, not real-world cricket. |
+| WebSocket replay | Available | `/ws?matchId=<id>&since=<seq>` replays missed balls in ascending sequence before buffered live updates. |
+| Scorecard | Available, delivery-derived | Both innings, batting and bowling figures, extras, fall of wickets, and chase figures are derived from stored balls. Sample fixture results and player data are illustrative. |
+| Predictions | Available | Fans can predict an over bucket before the over starts; the API locks predictions at over start, scores completed overs, and serves the live leaderboard. |
+| Fan chat | Available | Logged-in users can post; messages are stored and fanned out live. Local moderation works without a provider, OpenAI moderation is optional, and a per-user limiter allows one message per two seconds. |
+| AI commentary / innings summaries | Available with limits | Commentary generation is asynchronous so it does not block delivery broadcast; provider-backed output requires `GEMINI_API_KEY`. |
+| Ask the match | Available with limits | Deterministic answers use recorded ball data and decline unsupported questions; provider-backed responses require configuration. Voice input depends on browser Web Speech support and requires review before submission. |
+| Matches and series | Available with sample data | Matches are grouped by live/upcoming/completed. Four illustrative series provide separate fixture lists and standings; completed matches expose both innings and results. |
+| Favorites | Available | Authenticated fans can save matches, with favorites persisted to their account and optimistic UI updates. |
+| Admin console | Available | Admins can view live service metrics, control the shared simulator and interval, manage series/matches/teams/players, review flagged chat, search and suspend users, inspect/reset prediction leaderboards, toggle AI features, publish fan announcements, and review audited writes. All management endpoints enforce admin role server-side. |
+| Home dashboard | Available | Home shows live/today/upcoming/completed counts, favorites and prediction stats when signed in, a leading scorer, active series, recent events, and an over-runs chart. Data merges by polling without replacing the page. |
+| Mobile interface | Available | Responsive Home, Matches, Series, Ask AI, More, match-centre and admin views use a calm black/white/orange palette, compact controls, safe-area navigation, and no global live-match strip. Empty/error states and keyboard focus indicators are included. |
+| PWA | Shell only | A web manifest, icon, and service worker are present. The worker caches the app shell and GET responses; this is not a complete offline scorecard, background sync, or push-notification implementation. |
+
+Remaining gaps include external/live match ingestion, verified official fixture data, provider-independent voice input, push alerts, and production deployment validation. Seeded fixtures and results are illustrative; do not present them as official cricket data.
 
 ---
 
 ## Required API & WebSocket Contract
 
 - `GET /api/health` → `{ "status": "ok" }`
-- `POST /api/auth/signup` `{ email, password, name }` → `{ token, user }`
-- `POST /api/auth/login` `{ email, password }` → `{ token, user }`
+- `GET /api/dashboard` — public match summary with personalized favorites/prediction data when signed in
+- `GET /api/announcement` — current fan announcement, if any
+- `POST /api/auth/signup` `{ email, password, name }` → `{ user }` and sets an HttpOnly session cookie
+- `POST /api/auth/login` `{ email, password }` → `{ user }` and sets an HttpOnly session cookie
+- `POST /api/auth/logout` — clears the session cookie
+- `GET /api/auth/me` — current authenticated user and server-assigned role
 - `GET /api/matches`
+- `GET /api/series` and `GET /api/series/:id` — series, fixtures, and standings
 - `GET /api/matches/:id/balls?since=<seq>` → `{ balls: [...] }`
 - `WS /ws?matchId=<id>&since=<seq>` — `"type": "ball"`, strictly increasing integer `"seq"`
+- `GET /api/matches/:id/scorecard` — both innings and delivery-derived scorecard data
 - `POST /api/matches/:id/predictions` `{ innings, over, bucket }`
 - `GET /api/matches/:id/leaderboard`
-- `POST /api/matches/:id/chat` `{ text }` (`429` rate limit, `422` moderation)
+- `GET /api/favorites`, `POST /api/favorites`, `DELETE /api/favorites` — authenticated account favorites
+- `GET /api/matches/:id/chat` and `POST /api/matches/:id/chat` `{ text }` (`401` unauthenticated, `429` rate limit, `422` moderation)
 - `POST /api/matches/:id/ask` `{ question }` → `{ answer }`
-- `POST /api/matches/:id/simulate` (**admin only**)
+- `/api/admin/*` — admin-only management routes (401 unauthenticated, 403 non-admin), including `/dashboard`, `/settings`, `/simulator/{start,pause,stop}`, moderation flags, user suspension, and prediction leaderboard reset
 
 ---
 
-## Verification & Load Test Results
+## Verification
 
 ```bash
-npm run test:api       # 13/13 Vitest unit tests (4 suites)
-npm run build:api      # Clean TypeScript build
-npm run build:web      # Clean Next.js production build
+npm run test:api
+npm run typecheck:api
+npm run typecheck:web
+npm run build:web
+```
+
+The API unit tests and API/web type-checks are the primary local checks. A production web build should not be run alongside the active Next.js dev server because both use the same `.next` directory.
+
+The optional script:
+
+```bash
 node tests/ws-load-test.mjs
 ```
 
-**50-Client Concurrent WebSocket Test (`tests/ws-load-test.mjs`):**
-- Connected: **50 / 50**
-- Delivered: **50 / 50**
-- `p50`: **`34 ms`** | `p95`: **`35 ms`** | `max`: **`35 ms`** (target: `< 1000 ms`)
+opens a configurable number of WebSocket clients and measures delivery of one controlled ball. It is not a sustained, reconnect, or multi-over load test; no performance result is claimed here.
 
 ---
 
@@ -121,5 +137,5 @@ node tests/ws-load-test.mjs
 
 | Tool / Model | Purpose | Where Used | Verification |
 |---|---|---|---|
-| Antigravity (Gemini) | Planning docs, architecture, implementation scaffolding, unit & E2E verification | `docs/`, `apps/api/`, `apps/web/`, `tests/` | Reviewed against contract, unit tests, live API/WS & load tests |
-| Gemini Flash API (`gemini-2.5-flash`) | Runtime ball commentary, chat moderation, grounded Q&A, innings highlights | `apps/api/src/services/` | Deterministic fallbacks, `422` block tests, numeric grounding guard |
+| Gemini API (optional) | Provider-backed commentary, Q&A, and innings highlights | `apps/api/src/services/` | Requires a configured API key; local fallbacks remain available. |
+| OpenAI moderation (optional) | Additional chat moderation | `apps/api/src/services/moderation.ts` | Uses `MODERATION_API_KEY` or `OPENAI_API_KEY`; local moderation is the outage/no-key fallback. |

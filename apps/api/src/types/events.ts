@@ -6,11 +6,15 @@ export interface BallWsEvent {
   seq: number;
   matchId: string;
   id: string;
+  cycle: number;
   innings: number;
   overNumber: number;
   ballInOver: number;
   batter: string;
   bowler: string;
+  striker: string;
+  nonStriker: string;
+  currentBowler: string;
   runsBatter: number;
   runsExtras: number;
   totalRuns: number;

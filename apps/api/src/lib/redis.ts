@@ -41,6 +41,10 @@ export function getRedis(): Redis | null {
   return null;
 }
 
+export function isRedisConfigured(): boolean {
+  return Boolean(env.REDIS_URL);
+}
+
 export async function closeRedis(): Promise<void> {
   if (redisClient) {
     try {

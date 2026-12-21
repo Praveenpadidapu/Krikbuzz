@@ -12,6 +12,7 @@ function hasRealGeminiKey(): boolean {
  */
 export async function generateInningsSummary(
   matchId: string,
+  cycle: number,
   innings: number,
 ): Promise<string[]> {
   const match = await prisma.match.findUnique({
@@ -21,7 +22,7 @@ export async function generateInningsSummary(
   if (!match) return [];
 
   const balls = await prisma.ball.findMany({
-    where: { matchId, innings },
+    where: { matchId, cycle, innings },
     orderBy: { seq: "asc" },
   });
   if (balls.length === 0) return [];
@@ -90,10 +91,11 @@ export async function generateInningsSummary(
   }
 
   await prisma.matchSummary.upsert({
-    where: { matchId_innings: { matchId, innings } },
+    where: { matchId_cycle_innings: { matchId, cycle, innings } },
     update: { highlightsJson: JSON.stringify(highlights) },
     create: {
       matchId,
+      cycle,
       innings,
       highlightsJson: JSON.stringify(highlights),
     },

@@ -4,7 +4,14 @@
   "description": "Real-time cricket match centre with live WebSocket scores, AI commentary, predictions, fan chat, and grounded Q&A.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#050b0e",
-  "theme_color": "#0a1419",
-  "icons": []
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
