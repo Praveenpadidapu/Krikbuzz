@@ -32,9 +32,9 @@
 | M3 | WS fan-out (<1s, 50 clients) & replay | Complete (local, 50-client test on Day 5) | Replay `[5, 6]` + live ball `7` in **10ms** verified | Buffer → DB replay → deduplicated flush → live |
 | M4 | Predictions (lock, unique, 10/3/0) & leaderboard | Complete (local) | 2/2 Vitest + live lock/dup/scoring (10 & 3 pts) verified | DB unique constraint + `onOverCompleted` hook |
 | M5 | Fan chat, rate limit (5/10s), AI moderation (`422`) | Complete (local) | 3/3 Vitest + live Redis `[5x201, 429]` & `422` verified | Rate limit runs before LLM to prevent quota spam |
-| M6a | Non-blocking AI commentary per ball | Planned | — | — |
-| M6b | Grounded "Ask the match" with guardrails | Planned | — | — |
-| M7 | Mobile-first UI, states, keyboard & ARIA | Planned | — | — |
+| M6a | Non-blocking AI commentary per ball | Complete (local) | WS order `['ball', 'commentary']` verified | Gemini Flash + factual fallback, never blocks feed |
+| M6b | Grounded "Ask the match" with guardrails | Complete (local) | 3/3 Vitest + live top scorer & refusal verified | Fact-sheet builder + numeric grounding check |
+| M7 | Mobile-first UI, states, keyboard & ARIA | Complete (local) | `next build` clean (6.9 kB initial route) | Tabbed mobile UI + 3-col desktop command centre |
 | G1 | 2-instance WS hub with Redis Pub/Sub | Planned | — | — |
 | G2 | AI innings summary (3 highlights) | Planned | — | — |
 | B1 | Offline PWA scorecard (Bonus) | Planned | — | — |
@@ -56,7 +56,7 @@
 | `/api/matches/:id/predictions` | `POST` | [x] | `{innings, over, bucket}` — lock & duplicate `409` verified |
 | `/api/matches/:id/leaderboard` | `GET` | [x] | Ranked fan scores (`10`/`3`/`0` verified) |
 | `/api/matches/:id/chat` | `POST` | [x] | `{text}` — Redis `429` rate limit & `422` moderation verified |
-| `/api/matches/:id/ask` | `POST` | [ ] | `{question}` → `{ "answer": "..." }` |
+| `/api/matches/:id/ask` | `POST` | [x] | `{question}` → `{ "answer": "..." }` grounded & refusal verified |
 | `/api/matches/:id/simulate` | `POST` | [x] | Admin only (`401` unauth, `403` fan, `201` admin verified) |
 
 ---
@@ -118,11 +118,15 @@ Record every time an AI coding assistant or LLM API is used during development:
 - **Issues / Decisions:** Rate limiting intentionally runs before AI moderation so abusive spam cannot exhaust Gemini API quota.
 
 ### Day 4 — AI Features, Mobile UI & G1/G2
-- **Date:** `_TBD_`
+- **Date:** `2026-12-21`
 - **Completed:**
-  - _Record completed items_
-- **Commits:** `_short-hash — message_`
-- **Issues / Decisions:** `_none_`
+  - Built non-blocking `aiCommentary.ts` (Gemini Flash + strict ball-only fallback) emitting WS `"type": "commentary"` *after* `"type": "ball"`
+  - Built deterministic `matchFacts.ts` + grounded `askMatch.ts` (refuses out-of-scope questions + numeric grounding guard) and `POST /api/matches/:id/ask`
+  - Scaffolded `apps/web` (Next.js App Router + React 19 + TypeScript + Tailwind CSS)
+  - Built auto-reconnecting `useMatchSocket` hook (`since=<lastSeq>` + client deduplication)
+  - Built accessible mobile-first UI: `ScoreboardHeader` (`aria-live`), `BallFeed`, `PredictionsPanel`, `ChatPanel`, `AskMatchPanel`, `AuthModal`
+  - Verified: **13/13** API Vitest unit tests, `next build` passed, live `['ball', 'commentary']` + Ask top scorer + refusal verified
+- **Issues / Decisions:** Noted Next.js `15.2.4` security advisory (CVE-2025-66478) to patch during Phase 5 hardening before deployment.
 
 ### Day 5 — Testing, Bonus, Deployment & Final Audit
 - **Date:** `_TBD_`

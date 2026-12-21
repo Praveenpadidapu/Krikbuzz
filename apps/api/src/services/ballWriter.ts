@@ -8,6 +8,7 @@ import {
   ScoreboardSummary,
 } from "./scoreboard";
 import { serializeBallEvent, wsHub } from "../ws/hub";
+import { generateAndBroadcastCommentary } from "./aiCommentary";
 
 export interface DeliveryInput {
   matchId: string;
@@ -141,6 +142,11 @@ export async function recordDelivery(input: DeliveryInput): Promise<RecordedDeli
 
   // Immediately fan out committed ball to all connected WebSocket clients (< 1s target).
   wsHub.broadcastBall(serializeBallEvent(result.ball));
+
+  // Non-blocking AI commentary: generated strictly after broadcast and patched asynchronously.
+  if (!result.ball.commentary) {
+    void generateAndBroadcastCommentary(result.ball);
+  }
 
   if (result.overCompleted) {
     for (const listener of overCompletedListeners) {
