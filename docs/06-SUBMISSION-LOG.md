@@ -27,7 +27,7 @@
 
 | ID | Feature | Status | Verification Evidence | Notes |
 |---|---|---|---|---|
-| M1 | Auth & roles (`fan` / `admin`) | Planned | — | — |
+| M1 | Auth & roles (`fan` / `admin`) | Complete (local) | Login/signup smoke-tested; `signup` ignores client `role` | `POST /simulate` RBAC check added in Phase 2 |
 | M2 | Sequenced live feed & exact scoreboard | Planned | — | — |
 | M3 | WS fan-out (<1s, 50 clients) & replay | Planned | — | — |
 | M4 | Predictions (lock, unique, 10/3/0) & leaderboard | Planned | — | — |
@@ -47,11 +47,11 @@
 
 | Endpoint / Protocol | Method | Verified? | Notes |
 |---|---|---|---|
-| `/api/health` | `GET` | [ ] | Returns `{ "status": "ok" }` |
-| `/api/auth/signup` | `POST` | [ ] | `{email, password, name}` → `{token, user}` |
-| `/api/auth/login` | `POST` | [ ] | `{email, password}` → `{token, user}` |
-| `/api/matches` | `GET` | [ ] | Includes `demo` |
-| `/api/matches/:id/balls?since=<seq>` | `GET` | [ ] | `{ "balls": [...] }` ascending |
+| `/api/health` | `GET` | [x] | Returns `{ "status": "ok" }` |
+| `/api/auth/signup` | `POST` | [x] | `{email, password, name}` → `{token, user}`; forces `fan` |
+| `/api/auth/login` | `POST` | [x] | `{email, password}` → `{token, user}` |
+| `/api/matches` | `GET` | [x] | Includes `demo` |
+| `/api/matches/:id/balls?since=<seq>` | `GET` | [x] | `{ "balls": [...] }` ascending |
 | `/ws?matchId=<id>&since=<seq>` | `WS` | [ ] | `"type": "ball"`, increasing int `"seq"` |
 | `/api/matches/:id/predictions` | `POST` | [ ] | `{innings, over, bucket}` |
 | `/api/matches/:id/leaderboard` | `GET` | [ ] | Ranked fan scores |
@@ -65,8 +65,8 @@
 
 | Role | Email | Password | Seeded By |
 |---|---|---|---|
-| `admin` | `_TBD_` | `_TBD (never commit real prod secret)_` | Seed script |
-| `fan` | `_TBD_` | `_TBD_` | Seed script |
+| `admin` | `admin@krikbuzz.live` | `Admin@12345` *(dev default via `SEED_ADMIN_PASSWORD`)* | `apps/api/prisma/seed.ts` |
+| `fan` | `fan@krikbuzz.live` | `Fan@12345` *(dev default via `SEED_FAN_PASSWORD`)* | `apps/api/prisma/seed.ts` |
 
 ---
 
@@ -84,11 +84,14 @@ Record every time an AI coding assistant or LLM API is used during development:
 ## 6. Daily Build & Commit Log
 
 ### Day 1 — Foundations, Auth & Data Model
-- **Date:** `_TBD_`
+- **Date:** `2026-12-21`
 - **Completed:**
-  - _Record completed items_
-- **Commits:** `_short-hash — message_`
-- **Issues / Decisions:** `_none_`
+  - Verified public repo `Praveenpadidapu/Krikbuzz`, initialized local git, pushed planning docs (`1eb968d`)
+  - Added Docker Compose (Postgres 16 on port `5439` to avoid local `5432`/`5433` conflicts + Redis 7 on `6379`)
+  - Scaffolded `apps/api` (Express + TypeScript + Zod + Prisma 6)
+  - Applied initial migration `20261221125509_init` and seeded `demo` match, `admin`, and `fan` accounts
+  - Smoke-tested `/api/health`, `/api/auth/login`, `/api/auth/signup` (role forced to `fan`), `/api/matches`, and `/api/matches/demo/balls?since=0`
+- **Issues / Decisions:** Remapped Docker Postgres host port to `5439` because `5432` and `5433` were already bound locally.
 
 ### Day 2 — Ball Simulator, Scoreboard & WS Hub
 - **Date:** `_TBD_`
