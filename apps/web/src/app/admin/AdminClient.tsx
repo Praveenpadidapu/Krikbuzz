@@ -145,7 +145,7 @@ export default function AdminClient() {
   const [flags, setFlags] = useState<ModerationFlag[]>([]);
   const [leaderboard, setLeaderboard] = useState<AdminLeaderboardEntry[]>([]);
   const [predictionRows, setPredictionRows] = useState<AdminPrediction[]>([]);
-  const [simulatorInterval, setSimulatorInterval] = useState(40_000);
+  const [simulatorInterval, setSimulatorInterval] = useState(3_000);
   const [userSearch, setUserSearch] = useState("");
   const [announcementDraft, setAnnouncementDraft] = useState("");
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
@@ -476,16 +476,16 @@ export default function AdminClient() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-white">Match control room</h2>
-                  <p className="mt-1 text-xs text-slate-400">Simulator: {settings?.simulatorStatus ?? "loading"} · random 30–{simulatorInterval / 1000}s</p>
+                  <p className="mt-1 text-xs text-slate-400">Simulator: {settings?.simulatorStatus ?? "loading"} · random 1–{simulatorInterval / 1000}s</p>
                 </div>
               </div>
               <label className="block text-xs text-slate-300">
-                Maximum ball interval · 30–40 seconds
+                Maximum ball interval · 1–3 seconds
                 <input
                   type="range"
-                  min={30_000}
-                  max={40_000}
-                  step={1_000}
+                  min={1_000}
+                  max={3_000}
+                  step={500}
                   value={simulatorInterval}
                   onChange={(event) => setSimulatorInterval(Number(event.target.value))}
                   className="mt-2 w-full accent-amber-500"

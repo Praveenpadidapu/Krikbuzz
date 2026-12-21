@@ -210,7 +210,7 @@ describe("authentication and role enforcement", () => {
     vi.spyOn(prisma.appSetting, "findUnique").mockResolvedValue({
       id: "global",
       simulatorStatus: "stopped",
-      simulatorIntervalMs: 40_000,
+      simulatorIntervalMs: 3_000,
       aiCommentaryEnabled: true,
       askMatchEnabled: true,
       aiModerationEnabled: true,

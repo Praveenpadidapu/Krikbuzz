@@ -140,7 +140,7 @@ const completionSchema = z.object({
 const roleSchema = z.object({ role: z.nativeEnum(UserRole) });
 const suspensionSchema = z.object({ suspended: z.boolean() });
 const settingsUpdateSchema = z.object({
-  simulatorIntervalMs: z.number().int().min(30_000).max(40_000).optional(),
+  simulatorIntervalMs: z.number().int().min(1_000).max(3_000).optional(),
   aiCommentaryEnabled: z.boolean().optional(),
   askMatchEnabled: z.boolean().optional(),
   aiModerationEnabled: z.boolean().optional(),

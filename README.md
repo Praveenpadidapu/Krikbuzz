@@ -50,7 +50,7 @@ See [.env.example](.env.example) for all configuration keys:
 - `DATABASE_URL` — PostgreSQL connection string
 - `REDIS_URL` — Redis connection string (rate limiting & optional multi-instance scaling)
 - `JWT_SECRET`, `JWT_EXPIRES_IN` — Signed, HttpOnly cookie session
-- `RUN_SIMULATOR` — Enable the shared `demo` simulator on **one** API instance; balls are 30–40 seconds apart
+- `RUN_SIMULATOR` — Enable the shared `demo` simulator on **one** API instance; a ball is emitted at least once every 3 seconds
 - `GEMINI_API_KEY`, `GEMINI_MODEL` — LLM provider (defaults to `gemini-2.5-flash`)
 - `MODERATION_API_KEY` or `OPENAI_API_KEY` — Optional OpenAI chat moderation; local rules remain active as fallback
 - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` — Seed-created admin account; a password must be supplied and there is no built-in default
@@ -71,7 +71,7 @@ The seed script creates an admin with `SEED_ADMIN_EMAIL` (default `admin@krikbuz
 | ID | Feature | Status | Details |
 |---|---|---|---|
 | API auth | Available | Signup/login use bcrypt-hashed passwords and signed HttpOnly, SameSite cookies. Public signup assigns `fan`; API admin routes and the `/admin` page check the current database role. |
-| Sequenced score feed | Available for the demo | Deliveries persist with increasing sequence numbers; scoreboard values count legal balls only. One server-side simulator emits a ball every 30–40 seconds. Demo data is simulated, not real-world cricket. |
+| Sequenced score feed | Available for the demo | Deliveries persist with increasing sequence numbers; scoreboard values count legal balls only. One server-side simulator emits a ball every 1–3 seconds. Demo data is simulated, not real-world cricket. |
 | WebSocket replay | Available | `/ws?matchId=<id>&since=<seq>` replays missed balls in ascending sequence before buffered live updates. |
 | Scorecard | Available, delivery-derived | Both innings, batting and bowling figures, extras, fall of wickets, and chase figures are derived from stored balls. Sample fixture results and player data are illustrative. |
 | Predictions | Available | Fans can predict an over bucket before the over starts; the API locks predictions at over start, scores completed overs, and serves the live leaderboard. |

@@ -7,8 +7,8 @@ import { getBattingOrder, getBowlingOrder } from "./lineups";
 
 const WICKET_TYPES = ["caught", "bowled", "lbw", "caught behind"];
 
-export const BALL_INTERVAL_MIN_MS = 30_000;
-export const BALL_INTERVAL_MAX_MS = 40_000;
+export const BALL_INTERVAL_MIN_MS = 1_000;
+export const BALL_INTERVAL_MAX_MS = 3_000;
 
 let tickCounter = 0;
 let timer: NodeJS.Timeout | null = null;

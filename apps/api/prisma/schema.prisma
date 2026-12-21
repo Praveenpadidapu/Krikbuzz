@@ -221,7 +221,7 @@ model AuditLog {
 model AppSetting {
   id                     String   @id @default("global")
   simulatorStatus        String   @default("stopped") @map("simulator_status")
-  simulatorIntervalMs    Int      @default(40000) @map("simulator_interval_ms")
+  simulatorIntervalMs    Int      @default(3000) @map("simulator_interval_ms")
   aiCommentaryEnabled    Boolean  @default(true) @map("ai_commentary_enabled")
   askMatchEnabled        Boolean  @default(true) @map("ask_match_enabled")
   aiModerationEnabled    Boolean  @default(true) @map("ai_moderation_enabled")

@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma";
 export const DEFAULT_APP_SETTINGS = {
   id: "global",
   simulatorStatus: env.RUN_SIMULATOR ? "running" : "stopped",
-  simulatorIntervalMs: 40_000,
+  simulatorIntervalMs: 3_000,
   aiCommentaryEnabled: true,
   askMatchEnabled: true,
   aiModerationEnabled: true,
