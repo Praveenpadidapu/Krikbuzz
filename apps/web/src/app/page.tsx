@@ -36,6 +36,22 @@ export default function HomePage() {
   } = useMatchSocket(MATCH_ID);
 
   useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const latest = balls[0];
+    if (!latest) return;
+    try {
+      localStorage.setItem("krikbuzz_last_score", JSON.stringify(latest.scoreboard));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [balls]);
+
+  useEffect(() => {
     try {
       const savedToken = localStorage.getItem(TOKEN_KEY);
       const savedUser = localStorage.getItem(USER_KEY);

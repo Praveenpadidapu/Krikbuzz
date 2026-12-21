@@ -9,6 +9,7 @@ import {
 } from "./scoreboard";
 import { serializeBallEvent, wsHub } from "../ws/hub";
 import { generateAndBroadcastCommentary } from "./aiCommentary";
+import { generateInningsSummary } from "./inningsSummary";
 
 export interface DeliveryInput {
   matchId: string;
@@ -160,6 +161,13 @@ export async function recordDelivery(input: DeliveryInput): Promise<RecordedDeli
         console.error("Over-completed listener error:", err);
       }
     }
+  }
+
+  // G2: asynchronously generate 3-highlight innings summary when an innings ends.
+  if (result.inningsCompleted) {
+    void generateInningsSummary(result.ball.matchId, result.ball.innings).catch((err) => {
+      console.error("Innings summary error:", err);
+    });
   }
 
   return result;

@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Krikbuzz Live — Real-Time Cricket Match Centre",
   description:
     "Mobile-first live cricket scoreboard, ball-by-ball AI commentary, over predictions, fan chat, and grounded Ask the Match Q&A.",
+  manifest: "/manifest.json",
 };
 
 export const viewport: Viewport = {

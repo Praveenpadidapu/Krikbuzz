@@ -23,8 +23,55 @@ const SUGGESTIONS = [
 export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [turns, setTurns] = useState<QaTurn[]>([]);
+
+  const handleVoiceAsk = () => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+    };
+
+    const SpeechCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechCtor) {
+      setError("Voice input is not supported in this browser.");
+      return;
+    }
+
+    setError(null);
+    setListening(true);
+    const recognition = new SpeechCtor();
+    recognition.lang = "en-IN";
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setQuestion(transcript);
+        void submitQuestion(transcript);
+      }
+    };
+    recognition.onerror = () => {
+      setError("Could not capture voice input. Try again.");
+      setListening(false);
+    };
+    recognition.onend = () => setListening(false);
+    recognition.start();
+  };
 
   const submitQuestion = async (q: string) => {
     const trimmed = q.trim();
@@ -87,6 +134,20 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
           maxLength={300}
           className="flex-1 rounded-xl border border-pitch-700 bg-pitch-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-turf-400 focus:outline-none"
         />
+        <button
+          type="button"
+          onClick={handleVoiceAsk}
+          disabled={loading || listening}
+          aria-label="Ask by voice"
+          title="Ask by voice"
+          className={`rounded-xl border px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-turf-400 ${
+            listening
+              ? "border-rose-400 bg-rose-500/20 text-rose-200"
+              : "border-pitch-700 bg-pitch-950 text-slate-200 hover:border-turf-400"
+          }`}
+        >
+          {listening ? "●" : "Mic"}
+        </button>
         <button
           type="submit"
           disabled={loading}

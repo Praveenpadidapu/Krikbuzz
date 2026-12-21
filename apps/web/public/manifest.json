@@ -1,0 +1,10 @@
+{
+  "name": "Krikbuzz Live",
+  "short_name": "Krikbuzz",
+  "description": "Real-time cricket match centre with live WebSocket scores, AI commentary, predictions, fan chat, and grounded Q&A.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050b0e",
+  "theme_color": "#0a1419",
+  "icons": []
+}

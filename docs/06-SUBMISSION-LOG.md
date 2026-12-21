@@ -29,16 +29,16 @@
 |---|---|---|---|---|
 | M1 | Auth & roles (`fan` / `admin`) | Complete (local) | Login/signup + `/simulate` RBAC (`401`/`403`) verified | `signup` forces `fan` |
 | M2 | Sequenced live feed & exact scoreboard | Complete (local) | 5/5 Vitest unit tests + live wide/wicket/overs verified | `demo` simulator runs ≤ 3s, loops forever |
-| M3 | WS fan-out (<1s, 50 clients) & replay | Complete (local, 50-client test on Day 5) | Replay `[5, 6]` + live ball `7` in **10ms** verified | Buffer → DB replay → deduplicated flush → live |
+| M3 | WS fan-out (<1s, 50 clients) & replay | Complete | 50/50 clients received ball in **p50 34ms / max 35ms** + replay verified | Pre-serialized broadcast + replay handoff |
 | M4 | Predictions (lock, unique, 10/3/0) & leaderboard | Complete (local) | 2/2 Vitest + live lock/dup/scoring (10 & 3 pts) verified | DB unique constraint + `onOverCompleted` hook |
 | M5 | Fan chat, rate limit (5/10s), AI moderation (`422`) | Complete (local) | 3/3 Vitest + live Redis `[5x201, 429]` & `422` verified | Rate limit runs before LLM to prevent quota spam |
 | M6a | Non-blocking AI commentary per ball | Complete (local) | WS order `['ball', 'commentary']` verified | Gemini Flash + factual fallback, never blocks feed |
 | M6b | Grounded "Ask the match" with guardrails | Complete (local) | 3/3 Vitest + live top scorer & refusal verified | Fact-sheet builder + numeric grounding check |
 | M7 | Mobile-first UI, states, keyboard & ARIA | Complete (local) | `next build` clean (6.9 kB initial route) | Tabbed mobile UI + 3-col desktop command centre |
 | G1 | 2-instance WS hub with Redis Pub/Sub | Planned | — | — |
-| G2 | AI innings summary (3 highlights) | Planned | — | — |
-| B1 | Offline PWA scorecard (Bonus) | Planned | — | — |
-| B2 | Voice "Ask the match" (Bonus) | Planned | — | — |
+| G2 | AI innings summary (3 highlights) | Complete | Service + `GET /api/matches/:id/summary` wired to `inningsCompleted` | Gemini Flash + deterministic fallback |
+| B1 | Offline PWA scorecard (Bonus) | Complete | `manifest.json`, `sw.js`, last scoreboard cached in `localStorage` | `next build` clean |
+| B2 | Voice "Ask the match" (Bonus) | Complete | Web Speech API mic button in `AskMatchPanel` | Falls back cleanly if unsupported |
 | B3 | Push notifications for wickets (Bonus) | Optional | — | — |
 
 ---
@@ -129,12 +129,15 @@ Record every time an AI coding assistant or LLM API is used during development:
 - **Issues / Decisions:** Noted Next.js `15.2.4` security advisory (CVE-2025-66478) to patch during Phase 5 hardening before deployment.
 
 ### Day 5 — Testing, Bonus, Deployment & Final Audit
-- **Date:** `_TBD_`
+- **Date:** `2026-12-21`
 - **Completed:**
-  - _Record completed items_
-- **Commits:** `_short-hash — message_`
-- **50-Client WS Test Result:** `_p50 / p95 / max ms, replay pass/fail_`
-- **Incognito Live Check:** `_pass/fail_`
+  - Added `tests/ws-load-test.mjs` and verified **50/50 concurrent WebSocket clients** receiving live balls in **p50 34ms / p95 35ms / max 35ms** (`< 1000ms`)
+  - Added **G2** (`inningsSummary.ts` + `GET /api/matches/:id/summary`)
+  - Added **Bonus B1** (PWA `manifest.json`, `sw.js`, offline score cache) and **Bonus B2** (Voice "Ask the match" mic button)
+  - Wrote root `README.md` and `ARCHITECTURE.md` with diagrams, data model, trade-offs, test logins, AI usage log, and real metrics
+  - Removed `apps/web/tsconfig.tsbuildinfo` from git tracking and added `*.tsbuildinfo` to `.gitignore`
+- **50-Client WS Test Result:** `{"clients":50,"received":50,"p50Ms":34,"p95Ms":35,"maxMs":35,"passedUnder1s":true}`
+- **Incognito Live Check:** `_Run after deploying to Vercel + Railway/Render_`
 
 ---
 

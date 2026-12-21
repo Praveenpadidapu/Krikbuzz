@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../middleware/errorHandler";
+import { prisma } from "../lib/prisma";
 import { askMatch } from "../services/askMatch";
 
 export const askRouter = Router();
@@ -20,6 +21,26 @@ askRouter.post("/matches/:id/ask", async (req, res, next) => {
     }
 
     res.json({ answer });
+  } catch (err) {
+    next(err);
+  }
+});
+
+askRouter.get("/matches/:id/summary", async (req, res, next) => {
+  try {
+    const matchId = req.params.id;
+    const summaries = await prisma.matchSummary.findMany({
+      where: { matchId },
+      orderBy: { innings: "asc" },
+    });
+
+    res.json({
+      summaries: summaries.map((s) => ({
+        innings: s.innings,
+        highlights: JSON.parse(s.highlightsJson) as string[],
+        createdAt: s.createdAt,
+      })),
+    });
   } catch (err) {
     next(err);
   }
