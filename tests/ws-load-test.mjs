@@ -115,6 +115,17 @@ async function main() {
     }),
   );
 
+  finally {
+  for (const ws of clients) {
+    if (
+      ws.readyState === WebSocket.OPEN ||
+      ws.readyState === WebSocket.CONNECTING
+    ) {
+      ws.terminate();
+    }
+  }
+}
+
   if (max >= 1000 || receivedCount !== CLIENT_COUNT) {
     process.exit(1);
   }
