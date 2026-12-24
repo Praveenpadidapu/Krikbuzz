@@ -57,27 +57,50 @@ async function main() {
   let sentAt = 0;
   const expectedSeq = startSeq + 1;
 
+  // for (let i = 0; i < CLIENT_COUNT; i += 1) {
+  //   openPromises.push(
+  //     new Promise((resolve, reject) => {
+  //       const ws = new WebSocket(`${WS_URL}?matchId=${MATCH_ID}&since=${startSeq}`);
+  //       clients.push(ws);
+  //       ws.once("open", resolve);
+  //       ws.once("error", reject);
+  //       ws.on("message", (raw) => {
+  //         const msg = JSON.parse(raw.toString());
+  //         if (msg.type === "ball" && msg.seq === expectedSeq) {
+  //           const elapsed = Date.now() - sentAt;
+  //           latencies.push(elapsed);
+  //           receivedCount += 1;
+  //           if (receivedCount === CLIENT_COUNT) {
+  //             resolveAll();
+  //           }
+  //         }
+  //       });
+  //     }),
+  //   );
+  // }
+
   for (let i = 0; i < CLIENT_COUNT; i += 1) {
-    openPromises.push(
-      new Promise((resolve, reject) => {
-        const ws = new WebSocket(`${WS_URL}?matchId=${MATCH_ID}&since=${startSeq}`);
-        clients.push(ws);
-        ws.once("open", resolve);
-        ws.once("error", reject);
-        ws.on("message", (raw) => {
-          const msg = JSON.parse(raw.toString());
-          if (msg.type === "ball" && msg.seq === expectedSeq) {
-            const elapsed = Date.now() - sentAt;
-            latencies.push(elapsed);
-            receivedCount += 1;
-            if (receivedCount === CLIENT_COUNT) {
-              resolveAll();
-            }
+  openPromises.push(
+    new Promise((resolve, reject) => {
+      const ws = new WebSocket(`${WS_URL}?matchId=${MATCH_ID}&since=${startSeq}`);
+      clients.push(ws);
+      ws.once("open", resolve);
+      ws.once("error", reject);
+      ws.on("message", (raw) => {
+        const msg = JSON.parse(raw.toString());
+        if (msg.type === "ball" && msg.seq === expectedSeq) {
+          const elapsed = Date.now() - sentAt;
+          latencies.push(elapsed);
+          receivedCount += 1;
+          if (receivedCount === CLIENT_COUNT) {
+            resolveAll();
           }
-        });
-      }),
-    );
-  }
+        }
+      });
+    }),
+  );
+}
+ 
 
   await Promise.all(openPromises);
   // Small pause so all sockets complete DB replay check and enter LIVE mode.
