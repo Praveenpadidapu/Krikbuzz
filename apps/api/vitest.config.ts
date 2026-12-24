@@ -14,4 +14,11 @@ export default defineConfig({
     testTimeout: 10000,
   },
 
+  coverage: {
+      enabled: true,
+      reporter: ["text", "html"],
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.test.ts"],
+    },
+
 });
