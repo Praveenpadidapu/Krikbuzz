@@ -98,6 +98,25 @@ async function main() {
         }
       });
     }),
+
+    const connectionTimeout = setTimeout(() => {
+  if (ws.readyState !== WebSocket.OPEN) {
+    ws.terminate();
+    reject(new Error("WebSocket connection timeout"));
+  }
+}, 5000);
+
+ws.once("open", () => {
+  clearTimeout(connectionTimeout);
+  resolve();
+});
+
+ws.once("error", (error) => {
+  clearTimeout(connectionTimeout);
+  reject(error);
+});
+
+    
   );
 }
  
