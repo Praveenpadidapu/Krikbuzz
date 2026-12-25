@@ -10,18 +10,18 @@ const CLIENT_COUNT = Number(process.env.CLIENT_COUNT || 50);
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL || "admin@krikbuzz.live";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "Admin@12345";
 
-// function percentile(sorted, p) {
-//   if (sorted.length === 0) return 0;
-//   const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
-//   return sorted[idx];
-// }
-
 function percentile(sorted, p) {
-  if (!sorted.length) return 0;
-
-  const index = Math.ceil((p / 100) * sorted.length) - 1;
-  return sorted[Math.max(0, index)];
+  if (sorted.length === 0) return 0;
+  const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
+  return sorted[idx];
 }
+
+// function percentile(sorted, p) {
+//   if (!sorted.length) return 0;
+
+//   const index = Math.ceil((p / 100) * sorted.length) - 1;
+//   return sorted[Math.max(0, index)];
+// }
 
 async function main() {
   // 1. Login as admin to trigger a controlled live delivery.
