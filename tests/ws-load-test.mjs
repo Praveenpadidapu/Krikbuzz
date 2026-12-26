@@ -16,13 +16,6 @@ function percentile(sorted, p) {
   return sorted[idx];
 }
 
-// function percentile(sorted, p) {
-//   if (!sorted.length) return 0;
-
-//   const index = Math.ceil((p / 100) * sorted.length) - 1;
-//   return sorted[Math.max(0, index)];
-// }
-
 async function main() {
   // 1. Login as admin to trigger a controlled live delivery.
   const loginRes = await fetch(`${API_BASE}/api/auth/login`, {
@@ -57,69 +50,27 @@ async function main() {
   let sentAt = 0;
   const expectedSeq = startSeq + 1;
 
-  // for (let i = 0; i < CLIENT_COUNT; i += 1) {
-  //   openPromises.push(
-  //     new Promise((resolve, reject) => {
-  //       const ws = new WebSocket(`${WS_URL}?matchId=${MATCH_ID}&since=${startSeq}`);
-  //       clients.push(ws);
-  //       ws.once("open", resolve);
-  //       ws.once("error", reject);
-  //       ws.on("message", (raw) => {
-  //         const msg = JSON.parse(raw.toString());
-  //         if (msg.type === "ball" && msg.seq === expectedSeq) {
-  //           const elapsed = Date.now() - sentAt;
-  //           latencies.push(elapsed);
-  //           receivedCount += 1;
-  //           if (receivedCount === CLIENT_COUNT) {
-  //             resolveAll();
-  //           }
-  //         }
-  //       });
-  //     }),
-  //   );
-  // }
-
   for (let i = 0; i < CLIENT_COUNT; i += 1) {
-  openPromises.push(
-    new Promise((resolve, reject) => {
-      const ws = new WebSocket(`${WS_URL}?matchId=${MATCH_ID}&since=${startSeq}`);
-      clients.push(ws);
-      ws.once("open", resolve);
-      ws.once("error", reject);
-      ws.on("message", (raw) => {
-        const msg = JSON.parse(raw.toString());
-        if (msg.type === "ball" && msg.seq === expectedSeq) {
-          const elapsed = Date.now() - sentAt;
-          latencies.push(elapsed);
-          receivedCount += 1;
-          if (receivedCount === CLIENT_COUNT) {
-            resolveAll();
+    openPromises.push(
+      new Promise((resolve, reject) => {
+        const ws = new WebSocket(`${WS_URL}?matchId=${MATCH_ID}&since=${startSeq}`);
+        clients.push(ws);
+        ws.once("open", resolve);
+        ws.once("error", reject);
+        ws.on("message", (raw) => {
+          const msg = JSON.parse(raw.toString());
+          if (msg.type === "ball" && msg.seq === expectedSeq) {
+            const elapsed = Date.now() - sentAt;
+            latencies.push(elapsed);
+            receivedCount += 1;
+            if (receivedCount === CLIENT_COUNT) {
+              resolveAll();
+            }
           }
-        }
-      });
-    }),
-
-    const connectionTimeout = setTimeout(() => {
-  if (ws.readyState !== WebSocket.OPEN) {
-    ws.terminate();
-    reject(new Error("WebSocket connection timeout"));
+        });
+      }),
+    );
   }
-}, 5000);
-
-ws.once("open", () => {
-  clearTimeout(connectionTimeout);
-  resolve();
-});
-
-ws.once("error", (error) => {
-  clearTimeout(connectionTimeout);
-  reject(error);
-});
-
-    
-  );
-}
- 
 
   await Promise.all(openPromises);
   // Small pause so all sockets complete DB replay check and enter LIVE mode.
@@ -157,17 +108,6 @@ ws.once("error", (error) => {
     }),
   );
 
-  finally {
-  for (const ws of clients) {
-    if (
-      ws.readyState === WebSocket.OPEN ||
-      ws.readyState === WebSocket.CONNECTING
-    ) {
-      ws.terminate();
-    }
-  }
-}
-
   if (max >= 1000 || receivedCount !== CLIENT_COUNT) {
     process.exit(1);
   }
@@ -177,3 +117,6 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+
+
+change one function and tell name while pushing
