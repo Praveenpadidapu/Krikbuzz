@@ -72,7 +72,6 @@ export function ChatPanel({
     const trimmed = text.trim();
     if (!trimmed) return;
 
-    const trimmed = text.trim();
 
 
 
