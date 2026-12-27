@@ -13,12 +13,15 @@ export const authRouter = Router();
 const SESSION_COOKIE = "krikbuzz_session";
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-const cookieOptions = {
-  httpOnly: true,
-  secure: env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/",
-};
+function sessionCookieOptions() {
+  const isProduction = env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? ("none" as const) : ("lax" as const),
+    path: "/",
+  };
+}
 
 async function applyAuthRateLimit(
   req: Request,
@@ -89,7 +92,7 @@ authRouter.post("/auth/signup", async (req, res, next) => {
     });
 
     res.cookie(SESSION_COOKIE, token, {
-      ...cookieOptions,
+      ...sessionCookieOptions(),
       maxAge: SESSION_MAX_AGE_MS,
     });
     res.status(201).json({ token, user });
@@ -125,7 +128,7 @@ authRouter.post("/auth/login", async (req, res, next) => {
     });
 
     res.cookie(SESSION_COOKIE, token, {
-      ...cookieOptions,
+      ...sessionCookieOptions(),
       maxAge: SESSION_MAX_AGE_MS,
     });
     res.json({
@@ -144,7 +147,7 @@ authRouter.post("/auth/login", async (req, res, next) => {
 });
 
 authRouter.post("/auth/logout", (_req, res) => {
-  res.clearCookie(SESSION_COOKIE, cookieOptions);
+  res.clearCookie(SESSION_COOKIE, sessionCookieOptions());
   res.status(204).end();
 });
 

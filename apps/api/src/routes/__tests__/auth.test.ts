@@ -102,6 +102,38 @@ describe("authentication and role enforcement", () => {
     expect(response.headers.get("set-cookie")).toMatch(/krikbuzz_session=/);
   });
 
+  it("uses secure cross-site cookies in production", async () => {
+    const previousNodeEnv = env.NODE_ENV;
+    env.NODE_ENV = "production";
+
+    const user: User = {
+      id: "production-fan",
+      email: "production-fan@example.com",
+      passwordHash: await bcrypt.hash("fan-password", 4),
+      name: "Production Fan",
+      role: UserRole.fan,
+      suspendedAt: null,
+      chatMutedUntil: null,
+      chatBannedAt: null,
+      createdAt: new Date(),
+    };
+    vi.spyOn(prisma.user, "findUnique").mockResolvedValue(user);
+
+    try {
+      const response = await fetch(`${baseUrl}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, password: "fan-password" }),
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("set-cookie")).toMatch(/SameSite=None/i);
+      expect(response.headers.get("set-cookie")).toMatch(/;\s*Secure/i);
+    } finally {
+      env.NODE_ENV = previousNodeEnv;
+    }
+  });
+
   it("clears the secure session cookie on logout and protects favorites", async () => {
     const logout = await fetch(`${baseUrl}/auth/logout`, { method: "POST" });
     const favorites = await fetch(`${baseUrl}/favorites`);
