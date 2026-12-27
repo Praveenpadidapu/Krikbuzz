@@ -69,20 +69,12 @@ export function ChatPanel({
       onRequireAuth();
       return;
     }
-    // const trimmed = text.trim();
-    // if (!trimmed) return;
+    const trimmed = text.trim();
+    if (!trimmed) return;
 
     const trimmed = text.trim();
 
-if (!trimmed) {
-  setError("Message cannot be empty.");
-  return;
-}
 
-if (trimmed.length > 300) {
-  setError("Message cannot exceed 300 characters.");
-  return;
-}
 
     setSending(true);
     setError(null);
