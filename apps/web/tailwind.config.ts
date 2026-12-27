@@ -19,25 +19,7 @@ const config: Config = {
           400: "var(--accent)",
           500: "var(--primary)",
           600: "var(--primary-strong)",
-        },
-
-
-
-        
-        surface: {
-          DEFAULT: "var(--surface)",
-          subtle: "var(--surface-2)",
-          raised: "var(--surface-raised)",
-        },
-        ink: {
-          DEFAULT: "var(--text-primary)",
-          secondary: "var(--text-secondary)",
-          muted: "var(--text-muted)",
-        },
-
-
-
-        
+        },        
       },
     },
   },
