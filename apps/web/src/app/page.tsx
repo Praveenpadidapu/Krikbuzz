@@ -368,6 +368,13 @@ export default function HomePage() {
   const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
+  const [notificationStatus, setNotificationStatus] = useState<
+    "unsupported" | "default" | "granted" | "denied"
+  >(
+    typeof Notification === "undefined"
+      ? "unsupported"
+      : Notification.permission,
+  );
 
   const {
     balls,
@@ -1022,6 +1029,30 @@ export default function HomePage() {
                 </button>
               ))}
             </nav>
+
+            {matchTab === "live" && (
+              <button
+                type="button"
+                disabled={notificationStatus === "unsupported" || notificationStatus === "denied" || notificationStatus === "granted"}
+                onClick={async () => {
+                  if (typeof Notification === "undefined") {
+                    setNotificationStatus("unsupported");
+                    return;
+                  }
+                  const permission = await Notification.requestPermission();
+                  setNotificationStatus(permission);
+                }}
+                className="min-h-10 rounded-lg border border-pitch-700 bg-pitch-900 px-3 text-xs font-semibold text-slate-200 disabled:cursor-default disabled:opacity-70"
+              >
+                {notificationStatus === "granted"
+                  ? "Wicket alerts enabled"
+                  : notificationStatus === "denied"
+                    ? "Wicket alerts blocked"
+                    : notificationStatus === "unsupported"
+                      ? "Wicket alerts unavailable"
+                      : "Enable wicket alerts"}
+              </button>
+            )}
 
             {scorecardError && (
               <p role="alert" className="rounded-xl border border-pitch-700 bg-pitch-900 px-3 py-2 text-xs text-slate-200">

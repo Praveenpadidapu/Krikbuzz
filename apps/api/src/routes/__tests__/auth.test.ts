@@ -61,11 +61,11 @@ describe("authentication and role enforcement", () => {
         role: "admin",
       }),
     });
-    const payload = (await response.json()) as { user: { role: string } };
+    const payload = (await response.json()) as { token: string; user: { role: string } };
 
     expect(response.status).toBe(201);
     expect(payload.user.role).toBe(UserRole.fan);
-    expect(payload).not.toHaveProperty("token");
+    expect(payload.token).toBeTruthy();
     expect(response.headers.get("set-cookie")).toMatch(/HttpOnly/i);
     expect(response.headers.get("set-cookie")).toMatch(/SameSite=Lax/i);
     expect(createUser).toHaveBeenCalledWith(
@@ -94,11 +94,11 @@ describe("authentication and role enforcement", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: user.email, password: "admin-password" }),
     });
-    const payload = (await response.json()) as { user: { role: string } };
+    const payload = (await response.json()) as { token: string; user: { role: string } };
 
     expect(response.status).toBe(200);
     expect(payload.user.role).toBe(UserRole.admin);
-    expect(payload).not.toHaveProperty("token");
+    expect(payload.token).toBeTruthy();
     expect(response.headers.get("set-cookie")).toMatch(/krikbuzz_session=/);
   });
 

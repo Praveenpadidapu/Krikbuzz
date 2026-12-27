@@ -92,13 +92,13 @@ export const api = {
     ),
 
   signup: (payload: { email: string; password: string; name: string }) =>
-    request<{ user: AuthUser }>("/api/auth/signup", {
+    request<{ token: string; user: AuthUser }>("/api/auth/signup", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
   login: (payload: { email: string; password: string }) =>
-    request<{ user: AuthUser }>("/api/auth/login", {
+    request<{ token: string; user: AuthUser }>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

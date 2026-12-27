@@ -67,6 +67,16 @@ export function useMatchSocket(matchId: string): UseMatchSocketResult {
 
           if (payload.type === "ball") {
             const ball = payload as BallItem;
+            if (
+              ball.isWicket &&
+              typeof Notification !== "undefined" &&
+              Notification.permission === "granted"
+            ) {
+              new Notification(`Wicket in ${ball.matchId}`, {
+                body: `${ball.bowler} dismissed ${ball.batter}. ${ball.scoreboard.runs}/${ball.scoreboard.wickets}`,
+                tag: `wicket-${ball.seq}`,
+              });
+            }
             // Defense-in-depth deduplication on the client.
             if (seenSeqsRef.current.has(ball.seq)) return;
             seenSeqsRef.current.add(ball.seq);

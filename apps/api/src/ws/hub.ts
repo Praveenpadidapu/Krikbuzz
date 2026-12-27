@@ -5,6 +5,7 @@ import { Ball } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { buildScoreboardSummary } from "../services/scoreboard";
 import { BallWsEvent, MatchWsEvent } from "../types/events";
+import { publishMatchEvent, subscribeMatchEvents } from "../lib/redis";
 
 interface ClientState {
   ws: WebSocket;
@@ -50,11 +51,25 @@ class MatchWsHub {
   private wss: WebSocketServer | null = null;
   private rooms = new Map<string, Set<ClientState>>();
   private pingTimer: NodeJS.Timeout | null = null;
+  private unsubscribeRedis: (() => void) | null = null;
 
   attach(server: http.Server): void {
     if (this.wss) return;
 
     this.wss = new WebSocketServer({ server, path: "/ws" });
+
+    this.unsubscribeRedis = subscribeMatchEvents((event) => {
+      const matchEvent = event as unknown as MatchWsEvent;
+      if (matchEvent.type === "ball") {
+        this.deliverBall(matchEvent);
+      } else if (
+        matchEvent.type === "chat" ||
+        matchEvent.type === "commentary" ||
+        matchEvent.type === "leaderboard"
+      ) {
+        this.deliverEvent(matchEvent);
+      }
+    });
 
     this.wss.on("connection", (ws, req) => {
       void this.handleConnection(ws, req);
@@ -153,6 +168,11 @@ class MatchWsHub {
   }
 
   broadcastBall(event: BallWsEvent): void {
+    void publishMatchEvent(event);
+    this.deliverBall(event);
+  }
+
+  private deliverBall(event: BallWsEvent): void {
     const room = this.rooms.get(event.matchId);
     if (!room || room.size === 0) return;
 
@@ -172,6 +192,11 @@ class MatchWsHub {
   }
 
   broadcastEvent(event: Exclude<MatchWsEvent, BallWsEvent>): void {
+    void publishMatchEvent(event);
+    this.deliverEvent(event);
+  }
+
+  private deliverEvent(event: Exclude<MatchWsEvent, BallWsEvent>): void {
     const room = this.rooms.get(event.matchId);
     if (!room || room.size === 0) return;
 
@@ -200,6 +225,10 @@ class MatchWsHub {
   }
 
   close(): void {
+    if (this.unsubscribeRedis) {
+      this.unsubscribeRedis();
+      this.unsubscribeRedis = null;
+    }
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;

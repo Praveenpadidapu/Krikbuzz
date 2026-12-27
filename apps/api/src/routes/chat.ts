@@ -73,8 +73,8 @@ chatRouter.post("/matches/:id/chat", requireAuth, async (req, res, next) => {
       throw new HttpError(404, `Match '${matchId}' not found`);
     }
 
-    // One message per two seconds per user.
-    const rateLimit = await checkChatRateLimit(user.sub, 1, 2_000);
+    // Five messages are allowed in any rolling 10-second window.
+    const rateLimit = await checkChatRateLimit(user.sub, 5, 10_000);
     if (rateLimit.unavailable) {
       throw new HttpError(503, "Chat rate limiting is temporarily unavailable");
     }
@@ -85,7 +85,7 @@ chatRouter.post("/matches/:id/chat", requireAuth, async (req, res, next) => {
       );
       throw new HttpError(
         429,
-        "Please wait two seconds before sending another message",
+        "Chat limit exceeded: maximum 5 messages per 10 seconds",
       );
     }
 

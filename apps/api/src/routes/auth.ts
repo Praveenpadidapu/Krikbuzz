@@ -92,7 +92,7 @@ authRouter.post("/auth/signup", async (req, res, next) => {
       ...cookieOptions,
       maxAge: SESSION_MAX_AGE_MS,
     });
-    res.status(201).json({ user });
+    res.status(201).json({ token, user });
   } catch (err) {
     next(err);
   }
@@ -129,6 +129,7 @@ authRouter.post("/auth/login", async (req, res, next) => {
       maxAge: SESSION_MAX_AGE_MS,
     });
     res.json({
+      token,
       user: {
         id: user.id,
         email: user.email,

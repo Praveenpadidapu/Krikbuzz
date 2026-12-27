@@ -79,4 +79,12 @@ describe("chat sliding-window rate limiter", () => {
     const allowedAgain = checkMemoryRateLimit("user-1", 1, 2_000, start + 2_100);
     expect(allowedAgain.allowed).toBe(true);
   });
+
+  it("allows five messages in ten seconds and blocks a sixth", () => {
+    const start = 2_000_000;
+    for (let i = 0; i < 5; i += 1) {
+      expect(checkMemoryRateLimit("chat-user", 5, 10_000, start + i * 100).allowed).toBe(true);
+    }
+    expect(checkMemoryRateLimit("chat-user", 5, 10_000, start + 500).allowed).toBe(false);
+  });
 });
